@@ -1,0 +1,1462 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SkyMonitor | Optical Airspace Surveillance</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+  <style>
+    /* Pure Monochrome Obsidian | Alta Ares inspired. Zero colored borders, zero flashy accents. */
+    :root {
+      --bg: #0A0A0B;
+      --surface: #111113;
+      --surface-hi: #18181B;
+      --line: rgba(255, 255, 255, 0.08);
+      --line-hi: rgba(255, 255, 255, 0.22);
+      --white: #F4F4F5;
+      --silver: #A1A1AA;
+      --dim: #52525B;
+      --bar-muted: #3F3F46;
+      --track: #18181B;
+      --display: "Space Grotesk", "Segoe UI", sans-serif;
+      --body: "Plus Jakarta Sans", "Segoe UI", sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, monospace;
+      color-scheme: dark;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--white);
+      font: 400 15px/1.55 var(--body);
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    h1, h2, h3, h4, p { margin: 0; }
+    img, video { display: block; max-width: 100%; }
+    .mono { font-family: var(--mono); }
+    .tnum { font-variant-numeric: tabular-nums; }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 0 32px; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .reveal { animation: fadeUp .65s cubic-bezier(.22, 1, .36, 1) both; }
+    .d1 { animation-delay: .08s; }
+    .d2 { animation-delay: .16s; }
+    .d3 { animation-delay: .24s; }
+
+    /* Header */
+    .topbar {
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(10, 10, 11, 0.90);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--line);
+    }
+    .topbar-in {
+      max-width: 1200px; margin: 0 auto; padding: 16px 32px;
+      display: flex; align-items: center; justify-content: space-between; gap: 24px;
+    }
+    .brand img { height: 24px; width: auto; }
+    .nav {
+      display: flex; align-items: center; gap: 28px;
+      font: 500 11px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase;
+    }
+    .nav a { color: var(--dim); transition: color .15s; }
+    .nav a:hover { color: var(--white); }
+
+    /* Hero */
+    .hero {
+      padding: 84px 0 64px;
+      display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 56px; align-items: center;
+    }
+    .eyebrow {
+      font: 500 11px/1 var(--mono); letter-spacing: .16em;
+      text-transform: uppercase; color: var(--dim);
+    }
+    .hero h1 {
+      margin-top: 20px;
+      font-family: var(--display);
+      font-size: clamp(46px, 6.2vw, 78px);
+      font-weight: 600;
+      letter-spacing: -.035em;
+      line-height: .94;
+      text-transform: uppercase;
+    }
+    .hero h1 span { color: var(--dim); }
+    .hero .lead {
+      margin-top: 24px;
+      font-size: 17px; line-height: 1.5;
+      color: var(--silver);
+      max-width: 40ch;
+    }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 34px; }
+    .btn {
+      font: 500 11.5px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase;
+      padding: 15px 24px; border: 1px solid var(--line-hi);
+      display: inline-flex; align-items: center; gap: 10px;
+      transition: background .15s, color .15s, border-color .15s;
+    }
+    .btn.solid { background: var(--white); color: var(--bg); border-color: var(--white); }
+    .btn.solid:hover { background: #FFFFFF; opacity: .9; }
+    .btn.ghost { background: transparent; color: var(--white); border-color: var(--line); }
+    .btn.ghost:hover { border-color: var(--line-hi); background: var(--surface); }
+
+    /* Dome reticle */
+    .dome-stage { display: grid; justify-items: center; gap: 16px; }
+    .dome-ring {
+      position: relative; width: 100%; max-width: 420px; aspect-ratio: 1;
+      border-radius: 50%; border: 1px solid var(--line);
+      padding: 16px;
+      display: grid; place-items: center;
+    }
+    .dome-ring img {
+      width: 100%; height: 100%; object-fit: cover; border-radius: 50%;
+      border: 1px solid var(--line);
+    }
+    .tick {
+      position: absolute; font: 500 10px/1 var(--mono); letter-spacing: .14em;
+      color: var(--dim); background: var(--bg); padding: 2px 6px;
+    }
+    .tick.n { top: -6px; left: 50%; transform: translateX(-50%); }
+    .tick.s { bottom: -6px; left: 50%; transform: translateX(-50%); }
+    .tick.e { right: -10px; top: 50%; transform: translateY(-50%); }
+    .tick.w { left: -12px; top: 50%; transform: translateY(-50%); }
+    .dome-cap {
+      font: 400 10.5px/1 var(--mono); letter-spacing: .12em;
+      text-transform: uppercase; color: var(--dim);
+    }
+
+    /* Monumental KPI bar */
+    .kpis {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+      border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+    }
+    .kpi { padding: 34px 24px; border-left: 1px solid var(--line); }
+    .kpi:first-child { border-left: 0; padding-left: 0; }
+    .kpi b {
+      display: block; font: 600 clamp(34px, 4.1vw, 50px)/1 var(--display);
+      letter-spacing: -.03em; font-variant-numeric: tabular-nums;
+    }
+    .kpi span {
+      display: block; margin-top: 10px;
+      font: 500 10.5px/1.35 var(--mono); letter-spacing: .11em;
+      text-transform: uppercase; color: var(--silver);
+    }
+
+    /* Sections */
+    section { padding: 112px 0 0; scroll-margin-top: 64px; }
+    .sec-top {
+      display: flex; align-items: flex-end; justify-content: space-between; gap: 24px;
+      padding-bottom: 28px; border-bottom: 1px solid var(--line);
+    }
+    .sec-top h2 {
+      margin-top: 12px;
+      font-family: var(--display);
+      font-size: clamp(32px, 4.2vw, 52px);
+      font-weight: 600; letter-spacing: -.03em; line-height: .98;
+      text-transform: uppercase;
+    }
+    .sec-top .desc {
+      max-width: 36ch; color: var(--silver); font-size: 14.5px; line-height: 1.5;
+      text-align: right;
+    }
+
+    /* Media frames */
+    .frame-wide {
+      margin-top: 24px; border: 1px solid var(--line); background: var(--surface);
+    }
+    .frame-wide img, .frame-wide video { width: 100%; height: auto; background: var(--bg); }
+    .frame-cap {
+      padding: 13px 20px; border-top: 1px solid var(--line);
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+      font: 400 10.5px/1.4 var(--mono); letter-spacing: .07em; text-transform: uppercase;
+      color: var(--silver);
+    }
+
+    /* 01 · HOW IT WORKS */
+    .how-grid {
+      margin-top: 40px;
+      display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 40px; align-items: stretch;
+    }
+    .step-list { display: grid; border-top: 1px solid var(--line); }
+    .step-btn {
+      width: 100%; background: transparent; border: 0;
+      border-bottom: 1px solid var(--line);
+      padding: 24px 0; text-align: left; cursor: pointer;
+      display: grid; grid-template-columns: 44px 1fr auto; gap: 16px; align-items: baseline;
+      color: var(--dim); transition: color .15s, padding-left .15s;
+    }
+    .step-btn:hover { color: var(--silver); }
+    .step-btn .num { font: 500 12px/1 var(--mono); letter-spacing: .08em; }
+    .step-btn .ttl {
+      font: 600 22px/1.1 var(--display); letter-spacing: -.02em; text-transform: uppercase;
+    }
+    .step-btn .arr { font: 400 16px/1 var(--mono); opacity: 0; transition: opacity .15s; }
+    .step-btn.active { color: var(--white); padding-left: 8px; }
+    .step-btn.active .arr { opacity: 1; }
+
+    .step-stage {
+      background: var(--surface); border: 1px solid var(--line);
+      padding: 32px; display: grid; gap: 24px; align-content: space-between;
+    }
+    .step-svg { width: 100%; height: 220px; display: block; }
+    .step-copy { font-size: 16px; color: var(--silver); line-height: 1.55; max-width: 52ch; }
+    .spec-strip {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+      border-top: 1px solid var(--line); padding-top: 18px; gap: 16px;
+    }
+    .spec-strip b { display: block; font: 500 13px/1.2 var(--mono); color: var(--white); }
+    .spec-strip span { display: block; margin-top: 4px; font: 400 10px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+
+    /* 02 · FOOTAGE */
+    .gif-grid {
+      margin-top: 20px;
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px;
+    }
+    .media-card { background: var(--surface); border: 1px solid var(--line); }
+    .media-card img, .media-card video { width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--bg); }
+    .media-meta {
+      padding: 15px 18px; border-top: 1px solid var(--line);
+      display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+    }
+    .media-meta b { font: 600 12.5px/1 var(--display); letter-spacing: .04em; text-transform: uppercase; }
+    .media-meta span { font: 400 10.5px/1 var(--mono); color: var(--silver); font-variant-numeric: tabular-nums; }
+
+    .stills-grid {
+      margin-top: 20px;
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px;
+    }
+    .still-card { background: var(--surface); border: 1px solid var(--line); }
+    .still-card img { width: 100%; height: auto; }
+
+    /* 03 · MODEL EVOLUTION */
+    .vstrip {
+      margin-top: 40px;
+      display: flex; flex-wrap: wrap; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+    }
+    .vtab {
+      flex: 1 1 auto; min-width: 96px;
+      background: transparent; border: 0; border-right: 1px solid var(--line);
+      padding: 16px 10px; cursor: pointer;
+      font: 500 11.5px/1 var(--mono); letter-spacing: .07em; text-transform: uppercase;
+      color: var(--dim); transition: background .15s, color .15s;
+    }
+    .vtab:last-child { border-right: 0; }
+    .vtab:hover { color: var(--silver); background: var(--surface); }
+    .vtab.active { background: var(--white); color: var(--bg); }
+
+    .vspot {
+      background: var(--surface); border: 1px solid var(--line); border-top: 0;
+      padding: 36px; display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 40px; align-items: center;
+    }
+    .vspot-tag { font: 500 10.5px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+    .vspot h3 {
+      margin-top: 10px; font: 600 clamp(24px, 3vw, 34px)/1.06 var(--display);
+      letter-spacing: -.025em;
+    }
+    .vspot p { margin-top: 12px; color: var(--silver); font-size: 15px; max-width: 48ch; }
+    .vnums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }
+    .vnum { background: var(--bg); padding: 20px; }
+    .vnum b { display: block; font: 600 28px/1 var(--display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+    .vnum span { display: block; margin-top: 6px; font: 400 10px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+
+    .compare-grid {
+      margin-top: 24px;
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px;
+    }
+    .chart-box {
+      background: var(--surface); border: 1px solid var(--line);
+      padding: 28px; display: grid; gap: 20px;
+    }
+    .chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+    .chart-head h4 { font: 600 13.5px/1 var(--display); letter-spacing: .04em; text-transform: uppercase; }
+    .chart-head span { font: 400 10px/1 var(--mono); color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }
+    .barrow { display: grid; gap: 8px; }
+    .barrow-top { display: flex; justify-content: space-between; font: 400 12px/1 var(--mono); }
+    .barrow-top .lbl { color: var(--silver); }
+    .barrow-top .val { color: var(--white); font-variant-numeric: tabular-nums; }
+    .track { height: 6px; background: var(--track); width: 100%; overflow: hidden; }
+    .fill { height: 100%; background: var(--white); }
+    .fill.muted { background: var(--bar-muted); }
+    .chart-note { font: 400 11px/1.45 var(--mono); color: var(--dim); border-top: 1px solid var(--line); padding-top: 14px; }
+
+    /* Interactive Real vs Predicted Plots */
+    .plots-grid {
+      margin-top: 40px;
+      display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 20px; align-items: stretch;
+    }
+    .plot-card {
+      background: var(--surface); border: 1px solid var(--line);
+      padding: 24px; display: grid; gap: 16px; position: relative;
+      align-content: start;
+    }
+    .plot-head {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .plot-head h4 {
+      font: 600 13px/1 var(--display); letter-spacing: .06em; text-transform: uppercase;
+    }
+    .ptabs {
+      display: flex; flex-wrap: wrap; border: 1px solid var(--line);
+    }
+    .ptab {
+      background: transparent; border: 0; border-right: 1px solid var(--line);
+      padding: 7px 11px; cursor: pointer;
+      font: 500 10px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase;
+      color: var(--dim); transition: background .15s, color .15s;
+    }
+    .ptab:last-child { border-right: 0; }
+    .ptab:hover { color: var(--silver); background: var(--surface-hi); }
+    .ptab.active { background: var(--white); color: var(--bg); }
+    .plot-wrap { position: relative; width: 100%; background: var(--bg); border: 1px solid var(--line); }
+    .plot-svg { width: 100%; height: auto; display: block; }
+    .plot-tip {
+      position: absolute; pointer-events: none; display: none;
+      background: var(--bg); border: 1px solid var(--line-hi);
+      padding: 8px 10px; font: 400 10.5px/1.45 var(--mono); color: var(--white);
+      white-space: nowrap; z-index: 10;
+    }
+    .plot-foot {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      border-top: 1px solid var(--line); padding-top: 14px;
+      font: 400 11px/1.3 var(--mono); color: var(--silver);
+    }
+    .plot-legend { display: flex; flex-wrap: wrap; gap: 14px; color: var(--dim); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
+    .plot-legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .leg-ring { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--silver); display: inline-block; }
+    .leg-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--white); display: inline-block; }
+    .leg-dia { width: 7px; height: 7px; background: var(--white); transform: rotate(45deg); display: inline-block; }
+    .leg-line { width: 14px; height: 1.5px; background: var(--white); display: inline-block; }
+    .plot-stat b { color: var(--white); font-weight: 500; }
+
+    /* 04 · 3D SWARM */
+    .swarm-grid {
+      margin-top: 24px;
+      display: grid; grid-template-columns: 0.92fr 1.08fr; gap: 20px; align-items: stretch;
+    }
+    .ladder-card {
+      background: var(--surface); border: 1px solid var(--line);
+      padding: 28px; display: grid; gap: 16px; align-content: space-between;
+    }
+    .ladder-row {
+      display: grid; grid-template-columns: 165px 1fr 72px; gap: 14px; align-items: center;
+    }
+    .ladder-row .l { font: 400 11.5px/1.2 var(--mono); color: var(--silver); }
+    .ladder-row .l.hero-l { color: var(--white); font-weight: 500; }
+    .ladder-row .v { font: 500 12.5px/1 var(--mono); text-align: right; color: var(--white); font-variant-numeric: tabular-nums; }
+    .proof-box {
+      background: var(--surface); border: 1px solid var(--line);
+      display: grid; align-content: space-between;
+    }
+    .proof-box img { width: 100%; height: auto; }
+    .proof-nums {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+      border-top: 1px solid var(--line);
+    }
+    .proof-nums div { padding: 18px; border-left: 1px solid var(--line); }
+    .proof-nums div:first-child { border-left: 0; }
+    .proof-nums b { display: block; font: 600 22px/1 var(--display); font-variant-numeric: tabular-nums; }
+    .proof-nums span { display: block; margin-top: 5px; font: 400 10px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+
+    /* 05 · NEXT HORIZONS */
+    .next-grid {
+      margin-top: 40px;
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+      border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+    }
+    .next-col { padding: 38px 28px; border-left: 1px solid var(--line); display: grid; gap: 18px; align-content: start; }
+    .next-col:first-child { border-left: 0; padding-left: 0; }
+    .next-col .tag { font: 500 10.5px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+    .next-col h3 { font: 600 24px/1.1 var(--display); letter-spacing: -.02em; text-transform: uppercase; }
+    .next-col ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; color: var(--silver); font-size: 14px; }
+    .next-col li { padding-left: 16px; position: relative; }
+    .next-col li::before { content: ""; position: absolute; left: 0; top: 9px; width: 6px; height: 1px; background: var(--dim); }
+
+    /* Footer */
+    footer {
+      margin-top: 112px; padding: 48px 0 64px;
+      border-top: 1px solid var(--line);
+      display: grid; grid-template-columns: 1fr auto; gap: 32px; align-items: end;
+    }
+    footer img { height: 26px; width: auto; }
+    .fcredits {
+      margin-top: 18px; font: 400 11.5px/1.7 var(--mono); color: var(--dim);
+    }
+    .fright { text-align: right; font: 400 10.5px/1.7 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+
+    /* Methodological clarity strip & collapsible technical guides */
+    .method-strip {
+      margin-top: 28px;
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1px; background: var(--line); border: 1px solid var(--line);
+    }
+    .method-card { background: var(--surface); padding: 20px 24px; display: grid; gap: 8px; align-content: start; }
+    .m-tag {
+      font: 500 10.5px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase;
+      color: var(--white); display: inline-flex; align-items: center; gap: 8px;
+    }
+    .method-card p { font-size: 13.5px; line-height: 1.5; color: var(--silver); }
+    .pill-sim {
+      font: 500 9.5px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase;
+      padding: 4px 8px; border: 1px solid var(--line-hi); color: var(--silver);
+      background: var(--bg); display: inline-block; vertical-align: middle; margin-left: 6px;
+    }
+
+    .acc-group { margin-top: 28px; border-top: 1px solid var(--line); border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
+    details.acc { border-bottom: 1px solid var(--line); background: var(--surface); }
+    details.acc summary {
+      list-style: none; cursor: pointer; padding: 20px 24px;
+      display: grid; grid-template-columns: 76px 1fr 24px; gap: 16px; align-items: center;
+      transition: background .15s;
+    }
+    details.acc summary::-webkit-details-marker { display: none; }
+    details.acc summary:hover { background: var(--surface-hi); }
+    .acc-num { font: 500 10.5px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+    .acc-title { font: 600 15px/1.3 var(--display); letter-spacing: -.01em; color: var(--white); }
+    .acc-icon { font: 400 18px/1 var(--mono); color: var(--silver); text-align: right; }
+    .acc-icon::before { content: "+"; }
+    details.acc[open] .acc-icon::before { content: "-"; color: var(--white); }
+    .acc-body {
+      padding: 24px; border-top: 1px solid var(--line);
+      display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 28px; align-items: start;
+      background: var(--bg);
+    }
+    .acc-text { display: grid; gap: 12px; font-size: 14px; line-height: 1.55; color: var(--silver); }
+    .acc-text strong { color: var(--white); font-weight: 600; }
+    .acc-text ul { margin: 0; padding-left: 18px; display: grid; gap: 7px; }
+    .formula {
+      background: var(--surface); border: 1px solid var(--line);
+      padding: 12px 14px; font: 400 11.5px/1.55 var(--mono); color: var(--white);
+      overflow-x: auto;
+    }
+    .acc-fig { background: var(--surface); border: 1px solid var(--line); padding: 14px; display: grid; gap: 10px; }
+    .acc-fig svg { width: 100%; height: auto; display: block; }
+    .acc-fig-cap { font: 400 10px/1.35 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+
+    @media (max-width: 960px) {
+      .hero, .how-grid, .vspot, .compare-grid, .plots-grid, .swarm-grid, .next-grid, .gif-grid, .stills-grid, .method-strip, .acc-body { grid-template-columns: 1fr; }
+      .sec-top { flex-direction: column; align-items: flex-start; }
+      .sec-top .desc { text-align: left; }
+      .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .kpi:nth-child(3) { border-left: 0; padding-left: 0; }
+      .kpi:nth-child(n+3) { border-top: 1px solid var(--line); }
+      .next-col { border-left: 0; border-top: 1px solid var(--line); padding: 28px 0; }
+      .next-col:first-child { border-top: 0; }
+      .nav { display: none; }
+      footer { grid-template-columns: 1fr; }
+      .fright { text-align: left; }
+    }
+    @media (max-width: 560px) {
+      .wrap, .topbar-in { padding-left: 20px; padding-right: 20px; }
+      .kpis, .spec-strip, .proof-nums { grid-template-columns: 1fr; }
+      .kpi { border-left: 0; padding: 22px 0; border-top: 1px solid var(--line); }
+      .kpi:first-child { border-top: 0; }
+      .ladder-row { grid-template-columns: 1fr; gap: 6px; }
+      .ladder-row .v { text-align: left; }
+      .vtab { border-right: 0; border-bottom: 1px solid var(--line); flex: 1 1 25%; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-in">
+      <a class="brand" href="#"><img src="assets/logo-dark-full-trans.png" alt="SkyMonitor"></a>
+      <nav class="nav" aria-label="Primary">
+        <a href="#how">How it works</a>
+        <a href="#footage">Footage</a>
+        <a href="#models">Models</a>
+        <a href="#swarm">3D Swarm</a>
+        <a href="#next">Next</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- HERO -->
+    <div class="hero">
+      <div>
+        <div class="eyebrow reveal">ESILV PI2 · P52 · TEAM T3 · OPTICAL AIRSPACE SURVEILLANCE</div>
+        <h1 class="reveal d1">See every aircraft.<br><span>Zero radar.</span></h1>
+        <p class="lead reveal d2">Sub-1,000 EUR fisheye stations. Edge AI verified in 39 ms. Multi-camera 3D triangulation validated by ADS-B.</p>
+        <div class="cta-row reveal d3">
+          <a class="btn solid" href="#how">How it works</a>
+          <a class="btn ghost" href="#models">Model results</a>
+        </div>
+      </div>
+      <div class="dome-stage reveal d2">
+        <div class="dome-ring">
+          <span class="tick n">N</span>
+          <span class="tick e">E</span>
+          <span class="tick s">S</span>
+          <span class="tick w">W</span>
+          <img src="assets/dome_timelapse.gif" alt="Full-day masked sky dome timelapse">
+        </div>
+        <div class="dome-cap">2026-11-14 · Full-day masked sky dome</div>
+      </div>
+    </div>
+
+    <!-- 4 MONUMENTAL FINAL V5 KPIs -->
+    <div class="kpis">
+      <div class="kpi"><b>38.9 ms</b><span>v5 Edge ONNX CPU (5.25 MB)</span></div>
+      <div class="kpi"><b>-97.3%</b><span>RPi-02 overcast FP (262 to 7)</span></div>
+      <div class="kpi"><b>80.9%</b><span>CropVerifier v5 accuracy</span></div>
+      <div class="kpi"><b>111 m</b><span>Real 2-cam 3D proof · 98 m 5-cam pred.</span></div>
+    </div>
+
+    <!-- 01 · HOW IT WORKS -->
+    <section id="how">
+      <div class="sec-top">
+        <div>
+          <div class="eyebrow">01 · Architecture</div>
+          <h2>How it works.</h2>
+        </div>
+        <p class="desc">From raw fisheye pixels to a 64-byte ENU sight-line packet in 48.4 ms per active ROI.</p>
+      </div>
+
+      <div class="how-grid">
+        <div class="step-list" id="step-list"></div>
+        <div class="step-stage" id="step-stage"></div>
+      </div>
+
+      <div class="frame-wide">
+        <video src="assets/video_pipeline_walkthrough.mp4" poster="assets/video_pipeline_walkthrough.jpg" autoplay muted loop playsinline controls aria-label="Real-time SkyMonitor edge pipeline walkthrough"></video>
+        <div class="frame-cap">
+          <span>Pipeline walkthrough · YOLO11n v5_edge + CropVerifier v5</span>
+          <span>Motion-ROI 8.0 ms · ONNX 39.0 ms · Verifier 0.92 ms</span>
+        </div>
+      </div>
+
+      <div class="frame-wide">
+        <img src="assets/photo_pipeline_anatomy.png" alt="Five-stage pipeline anatomy from raw frame to 64-byte swarm ray">
+        <div class="frame-cap">
+          <span>Anatomy: raw frame to 64-byte swarm ray</span>
+          <span>Total CPU budget: 48.4 ms / ROI</span>
+        </div>
+      </div>
+
+      <div class="frame-wide">
+        <img src="assets/dashboard-preview.png" alt="SkyMonitor live Next.js Mission Control HUD">
+        <div class="frame-cap">
+          <span>Live Mission Control · Next.js 14 + FastAPI</span>
+          <span>3D Dome · Polar Radar · Fisheye Stream · Tactical Map</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02 · REAL FOOTAGE -->
+    <section id="footage">
+      <div class="sec-top">
+        <div>
+          <div class="eyebrow">02 · Real Footage</div>
+          <h2>Locked in the sky.</h2>
+        </div>
+        <p class="desc">Same real flight sequence tested across four model generations, plus looping detection tracks.</p>
+      </div>
+
+      <div class="frame-wide" style="margin-top:40px">
+        <video src="assets/video_models_2x2_compare.mp4" poster="assets/video_models_2x2_compare.jpg" autoplay muted loop playsinline controls aria-label="2x2 comparison of v0, v3, v4_hnm, and v5_nano_edge on identical real footage"></video>
+        <div class="frame-cap">
+          <span>2x2 head-to-head · v0 vs v3 vs v4_hnm vs v5_nano_edge</span>
+          <span>Identical footage · 2026-11-14 11:28:30 UTC</span>
+        </div>
+      </div>
+
+      <div class="gif-grid" id="gif-grid"></div>
+
+      <div class="stills-grid">
+        <div class="still-card">
+          <img src="assets/photo_det_low_obsidian.jpg" alt="Near aircraft detection with 8 px gap vs ADS-B">
+          <div class="media-meta"><b>Near Target · YOLO 31%</b><span>8.0 px gap vs ADS-B</span></div>
+        </div>
+        <div class="still-card">
+          <img src="assets/photo_det_high_obsidian.jpg" alt="High-altitude aircraft detection with 21.5 px gap vs ADS-B">
+          <div class="media-meta"><b>High-Altitude · YOLO 21%</b><span>21.5 px gap vs ADS-B</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 · MODEL EVOLUTION -->
+    <section id="models">
+      <div class="sec-top">
+        <div>
+          <div class="eyebrow">03 · Model Evolution</div>
+          <h2>v0 to v5 Edge.</h2>
+        </div>
+        <p class="desc">Benchmarked on identical locked frames across Jetson 4K and overcast RPi-02 5MP.</p>
+      </div>
+
+      <div class="vstrip" id="vstrip" role="tablist" aria-label="Model versions"></div>
+      <div class="vspot" id="vspot" role="tabpanel"></div>
+
+      <div class="frame-wide">
+        <img src="assets/photo_models_compare_grid.png" alt="Six-model side-by-side comparison on Jetson target and RPi-02 overcast raindrops">
+        <div class="frame-cap">
+          <span>6-model side-by-side · Jetson target &amp; RPi-02 overcast</span>
+          <span>RPi-02 FP over 20 frames: 262 (v4) to 52 (v5s) to 7 (v5n)</span>
+        </div>
+      </div>
+
+      <div class="frame-wide">
+        <img src="assets/chart_pareto_models_obsidian.png" alt="Pareto front of CPU latency vs ADS-B F1, RPi-02 FP drop, and CropVerifier v5 accuracy">
+        <div class="frame-cap">
+          <span>Pareto front · speed vs ADS-B F1 · CropVerifier v5</span>
+          <span>v5_nano_edge leads speed (39 ms) and F1 (26.2%)</span>
+        </div>
+      </div>
+
+      <div class="compare-grid">
+        <div class="chart-box">
+          <div class="chart-head">
+            <h4>v3 to v4 Full Frozen Test</h4>
+            <span>514 frames · 2026-11-14</span>
+          </div>
+          <div id="bars-v4" style="display:grid;gap:16px"></div>
+          <div class="chart-note">Spatial HNM + MobileNetV3 verifier doubled strict F1 and halved FP/neg.</div>
+        </div>
+        <div class="chart-box">
+          <div class="chart-head">
+            <h4>RPi-02 Overcast False Positives</h4>
+            <span>20 frames · 2026-12-19</span>
+          </div>
+          <div id="bars-rpi" style="display:grid;gap:16px"></div>
+          <div class="chart-note">Cross-sensor training cut cloud and raindrop false alarms by 97.3%.</div>
+        </div>
+      </div>
+
+      <div class="acc-group">
+        <details class="acc">
+          <summary>
+            <span class="acc-num">Guide 01</span>
+            <span class="acc-title">How do Motion-ROI, YOLO11, CropVerifier v5, and ByteTrack work together?</span>
+            <span class="acc-icon" aria-hidden="true"></span>
+          </summary>
+          <div class="acc-body">
+            <div class="acc-text">
+              <p>Running YOLO on a full 4K fisheye frame tile by tile is too slow for a Raspberry Pi. SkyMonitor uses a <strong>4-stage cascade</strong> so heavy neural inference only touches moving sky patches:</p>
+              <ul>
+                <li><strong>Motion-ROI (8.0 ms):</strong> subtracts consecutive blurred frames with an adaptive MAD threshold, ignores static clouds and saturated solar glare, and outputs 1 to 3 active 640x640 patches (11.7x faster than full tiling).</li>
+                <li><strong>YOLO11n v5_edge (38.95 ms ONNX):</strong> detects 6-20 px airborne targets (2.61M params, 5.25 MB .pt, 8.80 MB NCNN ARM). Trained with 24 days of Jetson/RPi-02 data plus cross-sensor HNM. Earlier YOLO11s-P2 stride-4 broke COCO transfer (only 297/593 layers loaded) and underfitted.</li>
+                <li><strong>CropVerifier v5 (0.92 ms ONNX):</strong> a 4-class MobileNetV3-Small inspects a 96x96 context crop (2.4x box scale) trained on exact <em>tar1090-db</em> ICAO wingspans and real cloud/raindrop false positives (80.9% val accuracy, +15.8 pts vs v4).</li>
+                <li><strong>ByteTrackLite + 64B packet (0.5 ms):</strong> links detections across frames (filtering single-frame glitches) and projects the center pixel into a 64-byte ENU unit ray.</li>
+              </ul>
+              <div class="formula">CPU budget / active ROI: 8.0 + 38.95 + 0.92 + 0.5 = 48.4 ms (&gt; 20 Hz theoretical on 1 ROI)</div>
+            </div>
+            <div class="acc-fig">
+              <svg viewBox="0 0 520 250" aria-label="4-stage Edge AI cascade diagram">
+                <rect x="14" y="18" width="492" height="36" fill="#0A0A0B" stroke="#3F3F46"/>
+                <text x="28" y="40" fill="#A1A1AA" font-family="JetBrains Mono,monospace" font-size="10.5">RAW FISHEYE FRAME + DATE-VALID SKY MASK (GROUND EXCLUDED)</text>
+                <line x1="260" y1="54" x2="260" y2="70" stroke="#A1A1AA"/>
+                <rect x="14" y="70" width="234" height="58" fill="#0A0A0B" stroke="#52525B"/>
+                <text x="28" y="92" fill="#F4F4F5" font-family="JetBrains Mono,monospace" font-size="10.5">01 · MOTION-ROI</text>
+                <text x="28" y="112" fill="#A1A1AA" font-family="JetBrains Mono,monospace" font-size="9.5">MAD diff + sun mask · 8.0 ms</text>
+                <line x1="248" y1="99" x2="272" y2="99" stroke="#F4F4F5"/>
+                <rect x="272" y="70" width="234" height="58" fill="#18181B" stroke="#F4F4F5"/>
+                <text x="286" y="92" fill="#F4F4F5" font-family="JetBrains Mono,monospace" font-size="10.5">02 · YOLO11N V5_EDGE</text>
+                <text x="286" y="112" fill="#A1A1AA" font-family="JetBrains Mono,monospace" font-size="9.5">640x640 ONNX CPU · 38.95 ms</text>
+                <line x1="389" y1="128" x2="389" y2="146" stroke="#F4F4F5"/>
+                <line x1="389" y1="146" x2="131" y2="146" stroke="#52525B" stroke-dasharray="3 3"/>
+                <line x1="131" y1="146" x2="131" y2="160" stroke="#F4F4F5"/>
+                <rect x="14" y="160" width="234" height="58" fill="#0A0A0B" stroke="#A1A1AA"/>
+                <text x="28" y="182" fill="#F4F4F5" font-family="JetBrains Mono,monospace" font-size="10.5">03 · CROPVERIFIER V5</text>
+                <text x="28" y="202" fill="#A1A1AA" font-family="JetBrains Mono,monospace" font-size="9.5">96x96 MobileNetV3 · 0.92 ms</text>
+                <line x1="248" y1="189" x2="272" y2="189" stroke="#F4F4F5"/>
+                <rect x="272" y="160" width="234" height="58" fill="#F4F4F5"/>
+                <text x="286" y="182" fill="#0A0A0B" font-family="JetBrains Mono,monospace" font-size="10.5" font-weight="600">04 · BYTETRACK + 64B</text>
+                <text x="286" y="202" fill="#3F3F46" font-family="JetBrains Mono,monospace" font-size="9.5">Stable ID + ENU ray · 0.5 ms</text>
+                <text x="260" y="240" text-anchor="middle" fill="#52525B" font-family="JetBrains Mono,monospace" font-size="9.5">TOTAL: 48.4 MS / ACTIVE ROI  ·  CLOUD &amp; RAINDROP FP DROPPED</text>
+              </svg>
+              <div class="acc-fig-cap">Cascade architecture used by edge/ai_edge_worker.py</div>
+            </div>
+          </div>
+        </details>
+
+        <details class="acc">
+          <summary>
+            <span class="acc-num">Guide 02</span>
+            <span class="acc-title">Why does v5_nano_edge beat larger models on Pi, yet have a lower Strict F1?</span>
+            <span class="acc-icon" aria-hidden="true"></span>
+          </summary>
+          <div class="acc-body">
+            <div class="acc-text">
+              <p>On the frozen 60-frame Jetson micro-benchmark, <strong>v5_nano_edge</strong> leads ADS-B Match F1 (<strong>26.2%</strong> vs 22.6%), speed (<strong>38.95 ms</strong> ONNX vs 98.5 ms), weight (<strong>5.25 MB</strong> vs 18.29 MB), and RPi-02 cloud/raindrop rejection (<strong>7 FP vs 262</strong>, -97.3%). However, its Strict F1 (IoU &gt;= 0.50) is lower: <strong>6.6% vs 16.1%</strong> for v4_hnm + VerV4.</p>
+              <ul>
+                <li><strong>Why:</strong> high-altitude aircraft are only 6-14 px wide. Shifting a small predicted box by just 3 px or making it slightly wider drops IoU below 0.50, even though the center pointing ray stays within 0.3 deg of the true ADS-B line of sight.</li>
+                <li><strong>Operational takeaway:</strong> for triangulation, center angular accuracy matters far more than tight pixel borders. Keep <strong>v4_hnm</strong> when tight box framing is needed; deploy <strong>v5_nano_edge</strong> on Pi/CPU.</li>
+                <li><strong>Quantization note:</strong> dynamic INT8 ONNX (1.62 MB) ran slower on x86 CPU (7.25 ms vs 0.92 ms FP32) and changed top-1 predictions, so we keep <strong>FP32 ONNX</strong> on PC and <strong>NCNN (8.80 MB)</strong> on Raspberry Pi ARM.</li>
+              </ul>
+            </div>
+            <div class="acc-fig">
+              <svg viewBox="0 0 520 240" aria-label="Strict IoU vs ADS-B center match on tiny 10px aircraft">
+                <rect x="20" y="24" width="220" height="176" fill="#0A0A0B" stroke="#27272A"/>
+                <rect x="280" y="24" width="220" height="176" fill="#0A0A0B" stroke="#27272A"/>
+                <text x="130" y="46" text-anchor="middle" fill="#A1A1AA" font-family="JetBrains Mono,monospace" font-size="10">STRICT IOU &gt;= 0.50</text>
+                <text x="390" y="46" text-anchor="middle" fill="#F4F4F5" font-family="JetBrains Mono,monospace" font-size="10">ADS-B CENTER MATCH</text>
+                <!-- Left: zoomed tiny target box mismatch -->
+                <rect x="108" y="96" width="42" height="42" fill="none" stroke="#A1A1AA" stroke-dasharray="4 3"/>
+                <rect x="120" y="102" width="54" height="52" fill="none" stroke="#F4F4F5" stroke-width="1.6"/>
+                <line x1="122" y1="117" x2="136" y2="117" stroke="#F4F4F5" stroke-width="2"/>
+                <text x="130" y="182" text-anchor="middle" fill="#52525B" font-family="JetBrains Mono,monospace" font-size="9.5">IOU = 0.34 -&gt; COUNTED MISS</text>
+                <!-- Right: center distance still tiny -->
+                <circle cx="384" cy="120" r="52" fill="none" stroke="#3F3F46" stroke-dasharray="4 4"/>
+                <line x1="376" y1="118" x2="392" y2="118" stroke="#A1A1AA" stroke-width="1"/>
+                <line x1="384" y1="110" x2="384" y2="126" stroke="#A1A1AA" stroke-width="1"/>
+                <circle cx="394" cy="126" r="3.5" fill="#F4F4F5"/>
+                <line x1="384" y1="118" x2="394" y2="126" stroke="#F4F4F5" stroke-width="1.4"/>
+                <text x="390" y="182" text-anchor="middle" fill="#F4F4F5" font-family="JetBrains Mono,monospace" font-size="9.5">DIST = 3 PX (&lt;= 0.3 DEG) -&gt; HIT</text>
+                <text x="260" y="224" text-anchor="middle" fill="#52525B" font-family="JetBrains Mono,monospace" font-size="9.5">ON A 10 PX TARGET, A 3 PX SHIFT HURTS IOU BUT PRESERVES THE 3D RAY</text>
+              </svg>
+              <div class="acc-fig-cap">Why v5_nano_edge wins ADS-B F1 (26.2%) despite Strict F1 6.6%</div>
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- 04 · 2D -> 3D SWARM -->
+    <section id="swarm">
+      <div class="sec-top">
+        <div>
+          <div class="eyebrow">04 · Localization</div>
+          <h2>From 2D to 3D.</h2>
+        </div>
+        <p class="desc">2 physical cameras deployed today (Jetson 4K + RPi-02 5MP). 3- and 5-camera figures are Monte-Carlo predictions on 36 real ADS-B tracks.</p>
+      </div>
+
+      <div class="method-strip">
+        <div class="method-card">
+          <div class="m-tag">Real Hardware · 1-2 Cameras</div>
+          <p>Jetson 4K + RPi-02 5MP (1,406.7 m baseline, 136 synced pairs across 16-19 Dec 2026). 1-cam LightGBM v5 reaches <strong>1,437 m</strong> median. Real 2-cam geometry floor is <strong>829 m</strong> median; pure-vision lock on flight 3965B3 hit <strong>111.2 m</strong> 3D / <strong>12.4 m</strong> altitude.</p>
+        </div>
+        <div class="method-card">
+          <div class="m-tag">Simulated Prediction · 2 / 3 / 5 Cameras <span class="pill-sim">Sim</span></div>
+          <p>Only 2 physical cameras exist today. The 3-cam (2.5 km triangle) and 5-cam (4.0 km ring) results are <strong>Monte-Carlo predictions</strong> on 36 real ADS-B trajectories using measured camera noise (sigma = 0.40 deg, 50 ms clock jitter).</p>
+        </div>
+      </div>
+
+      <div class="plots-grid">
+        <div class="plot-card">
+          <div class="plot-head">
+            <h4>Real vs Predicted Distance</h4>
+            <div class="ptabs" id="scatter-tabs" role="tablist" aria-label="Camera configuration"></div>
+          </div>
+          <div class="plot-wrap" id="scatter-wrap">
+            <svg class="plot-svg" id="scatter-svg" viewBox="0 0 540 420" role="img" aria-label="Scatter plot comparing real ADS-B distance against predicted distance"></svg>
+            <div class="plot-tip" id="scatter-tip"></div>
+          </div>
+          <div class="plot-foot">
+            <div class="plot-legend" id="scatter-legend"></div>
+            <div class="plot-stat" id="scatter-stat"></div>
+          </div>
+        </div>
+
+        <div class="plot-card">
+          <div class="plot-head">
+            <h4>Top-Down Track · Real vs Predicted</h4>
+            <div class="ptabs" id="track-tabs" role="tablist" aria-label="Track camera count"></div>
+          </div>
+          <div class="plot-wrap" id="track-wrap">
+            <svg class="plot-svg" id="track-svg" viewBox="0 0 540 420" role="img" aria-label="Top-down ENU flight trajectory comparing true ADS-B path and triangulated fixes"></svg>
+            <div class="plot-tip" id="track-tip"></div>
+          </div>
+          <div class="plot-foot">
+            <div class="plot-legend">
+              <span><i class="leg-line"></i> True ADS-B</span>
+              <span><i class="leg-dot"></i> Predicted fix</span>
+              <span><i class="leg-ring" style="border-radius:0;border-color:#A1A1AA"></i> Station</span>
+            </div>
+            <div class="plot-stat" id="track-stat"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="frame-wide">
+        <video src="assets/video_swarm_3d_triangulation.mp4" poster="assets/video_swarm_3d_triangulation.jpg" autoplay muted loop playsinline controls aria-label="Simulated prediction of 3-station 3D swarm triangulation with live PLKF error curve"></video>
+        <div class="frame-cap">
+          <span>Simulated prediction · 3 virtual stations (2.5 km) + PLKF 6D</span>
+          <span>Projection if 3 cams deployed · sigma = 0.40 deg</span>
+        </div>
+      </div>
+
+      <div class="frame-wide">
+        <img src="assets/chart_range_evolution_obsidian.png" alt="Localization error: real 1-2 camera captures vs simulated 3-5 camera predictions">
+        <div class="frame-cap">
+          <span>Real 1-2 cam (1,437 m / 829 m) vs simulated 3-5 cam prediction (203 m / 98 m)</span>
+          <span>Monte-Carlo on 36 real ADS-B tracks · log scale</span>
+        </div>
+      </div>
+
+      <div class="swarm-grid">
+        <div class="ladder-card">
+          <div class="chart-head">
+            <h4>Ghost-Target Drop (5 Aircraft · Simulated Prediction)</h4>
+            <span>98.8% recall</span>
+          </div>
+          <div id="ghosts" style="display:grid;gap:14px"></div>
+          <div class="chart-note">Simulated prediction: consensus across 3 stations plus ADS-B pruning cuts false intersections from 35.3% to 1.25%.</div>
+        </div>
+
+        <div class="proof-box">
+          <img src="assets/photo_stereo_proof_obsidian.png" alt="Real two-station pure-vision triangulation proof for flight 3965B3">
+          <div>
+            <div class="frame-cap" style="border-bottom:0">
+              <span>Flight 3965B3 · 16 Dec 2026 [REAL 2-CAM]</span>
+              <span>Zero ADS-B in inference</span>
+            </div>
+            <div class="proof-nums">
+              <div><b>111.2 m</b><span>3D error</span></div>
+              <div><b>12.4 m</b><span>Altitude err</span></div>
+              <div><b>1.65%</b><span>Range MAPE</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="acc-group">
+        <details class="acc">
+          <summary>
+            <span class="acc-num">Guide 03</span>
+            <span class="acc-title">How do we estimate aircraft distance with only 1 camera? (and why it hits 1.44 km)</span>
+            <span class="acc-icon" aria-hidden="true"></span>
+          </summary>
+          <div class="acc-body">
+            <div class="acc-text">
+              <p>A single camera loses depth: a small light aircraft nearby and a wide-body airliner far away project onto the exact same pixel size. We benchmarked three real approaches on 161 frozen test passes (24 days, <em>tar1090-db</em> wingspans):</p>
+              <div class="formula">1. Optical + wingspan : D = k * W / s_px   -&gt; 6,147 m med (R2 = -0.956)<br>2. Kinematic angular  : D = v_prior / omega -&gt; 4,923 m med (R2 = +0.067)<br>3. 2-Stage LightGBM v5: f(el, s_px, omega, verifier probs) -&gt; 1,437 m med (R2 = +0.609)</div>
+              <ul>
+                <li><strong>Optical fails at cruise:</strong> distant aircraft saturate near 6-12 px, so 1 px of box jitter swings distance by several km.</li>
+                <li><strong>Kinematic fails radially:</strong> when an aircraft flies toward or away from the lens, angular rate omega approaches zero.</li>
+                <li><strong>LightGBM v5 helps most at mid/far range:</strong> 7.4% MAPE on 6-10 km and 17.6% beyond 10 km, using CropVerifier class probabilities to infer aircraft size without ADS-B.</li>
+              </ul>
+            </div>
+            <div class="acc-fig">
+              <svg viewBox="0 0 520 250" aria-label="Monocular optical scale ambiguity diagram">
+                <circle cx="48" cy="128" r="10" fill="#18181B" stroke="#F4F4F5" stroke-width="1.3"/>
+                <text x="48" y="156" text-anchor="middle" fill="#A1A1AA" font-family="JetBrains Mono,monospace" font-size="9.5">1 CAM</text>
+                <!-- Optical cone rays -->
+                <line x1="58" y1="128" x2="480" y2="54" stroke="#52525B" stroke-width="1"/>
+                <line x1="58" y1="128" x2="480" y2="202" stroke="#52525B" stroke-width="1"/>
+                <!-- Near small aircraft -->
+                <line x1="185" y1="106" x2="185" y2="150" stroke="#F4F4F5" stroke-width="2.5"/>
+                <text x="185" y="92" text-anchor="middle" fill="#F4F4F5" font-family="JetBrains Mono,monospace" font-size="9.5">LIGHT (~12 m)</text>
+                <text x="185" y="170" text-anchor="middle" fill="#A1A1AA" font-family="JetBrains Mono,monospace" font-size="9">NEAR (~3 km)</text>
+                <!-- Far wide-body aircraft -->
+                <line x1="410" y1="67" x2="410" y2="189" stroke="#A1A1AA" stroke-width="2.5" stroke-dasharray="5 3"/>
+                <text x="410" y="54" text-anchor="middle" fill="#A1A1AA" font-family="JetBrains Mono,monospace" font-size="9.5">WIDE-BODY (~60 m)</text>
+                <text x="410" y="210" text-anchor="middle" fill="#52525B" font-family="JetBrains Mono,monospace" font-size="9">FAR (~15 km)</text>
+                <text x="260" y="236" text-anchor="middle" fill="#52525B" font-family="JetBrains Mono,monospace" font-size="9.5">IDENTICAL APPARENT PIXEL ANGLE -&gt; 1 CAMERA CANNOT BREAK SCALE ALONE</text>
+              </svg>
+              <div class="acc-fig-cap">Scale ambiguity behind the 1.44 km monocular floor</div>
+            </div>
+          </div>
+        </details>
+
+        <details class="acc">
+          <summary>
+            <span class="acc-num">Guide 04</span>
+            <span class="acc-title">How does 3D localization work with 2, 3, or 5 cameras? (Triangulation + PLKF 6D)</span>
+            <span class="acc-icon" aria-hidden="true"></span>
+          </summary>
+          <div class="acc-body">
+            <div class="acc-text">
+              <p>Each camera converts a detected pixel (x, y) into a calibrated 3D unit vector <strong>d_j</strong> in local East-North-Up (ENU) coordinates using its fisheye lens model and daily sun/aircraft pose fit. It sends only <strong>64 bytes</strong> per detection.</p>
+              <div class="formula">P_j = I_3 - d_j d_j^T   (orthogonal projector, zero zenith singularity)<br>(sum_j w_j P_j) p = sum_j w_j P_j o_j   -&gt; 3D point p (east, north, up)</div>
+              <ul>
+                <li><strong>Why 2 cameras create ghosts:</strong> with 2 planes in the sky, 2 rays from ST1 and 2 rays from ST2 intersect at 4 points: 2 real aircraft and 2 phantom intersections (35.3% ghost rate with 5 aircraft in simulation).</li>
+                <li><strong>Why a 3rd camera fixes it:</strong> requiring consensus across 3 stations plus pruning cooperative ADS-B tracks cuts false intersections to <strong>1.25%</strong> while keeping <strong>98.8%</strong> recall.</li>
+                <li><strong>PLKF 6D smoothing:</strong> a Pseudo-Linear Kalman Filter tracks position and velocity in Joseph form, turning noisy instant fixes into smooth tracks under 200 m (3 cam) or 98 m (5 cam, predicted).</li>
+              </ul>
+            </div>
+            <div class="acc-fig">
+              <svg viewBox="0 0 520 250" aria-label="2-camera ghost ambiguity vs 3-camera consensus">
+                <rect x="16" y="20" width="234" height="200" fill="#0A0A0B" stroke="#27272A"/>
+                <rect x="270" y="20" width="234" height="200" fill="#0A0A0B" stroke="#27272A"/>
+                <text x="133" y="40" text-anchor="middle" fill="#A1A1AA" font-family="JetBrains Mono,monospace" font-size="10">2 CAMERAS · GHOST RISK</text>
+                <text x="387" y="40" text-anchor="middle" fill="#F4F4F5" font-family="JetBrains Mono,monospace" font-size="10">3 CAMERAS · CONSENSUS</text>
+                <!-- Left: 2 cam -->
+                <rect x="64" y="192" width="10" height="10" fill="#0A0A0B" stroke="#F4F4F5"/>
+                <rect x="192" y="192" width="10" height="10" fill="#0A0A0B" stroke="#F4F4F5"/>
+                <line x1="69" y1="192" x2="108" y2="76" stroke="#52525B"/>
+                <line x1="69" y1="192" x2="165" y2="112" stroke="#52525B"/>
+                <line x1="197" y1="192" x2="156" y2="76" stroke="#52525B"/>
+                <line x1="197" y1="192" x2="102" y2="112" stroke="#52525B"/>
+                <circle cx="96" cy="112" r="4.5" fill="#F4F4F5"/>
+                <circle cx="170" cy="112" r="4.5" fill="#F4F4F5"/>
+                <circle cx="133" cy="138" r="4.5" fill="none" stroke="#A1A1AA" stroke-dasharray="2 2"/>
+                <circle cx="133" cy="76" r="4.5" fill="none" stroke="#A1A1AA" stroke-dasharray="2 2"/>
+                <text x="133" y="164" text-anchor="middle" fill="#52525B" font-family="JetBrains Mono,monospace" font-size="8.5">SOLID = REAL · HOLLOW = GHOST</text>
+                <!-- Right: 3 cam -->
+                <rect x="306" y="192" width="10" height="10" fill="#0A0A0B" stroke="#F4F4F5"/>
+                <rect x="382" y="192" width="10" height="10" fill="#0A0A0B" stroke="#F4F4F5"/>
+                <rect x="458" y="192" width="10" height="10" fill="#0A0A0B" stroke="#F4F4F5"/>
+                <line x1="311" y1="192" x2="352" y2="104" stroke="#52525B"/>
+                <line x1="387" y1="192" x2="352" y2="104" stroke="#F4F4F5" stroke-width="1.2"/>
+                <line x1="463" y1="192" x2="352" y2="104" stroke="#52525B"/>
+                <line x1="311" y1="192" x2="424" y2="122" stroke="#52525B"/>
+                <line x1="387" y1="192" x2="424" y2="122" stroke="#F4F4F5" stroke-width="1.2"/>
+                <line x1="463" y1="192" x2="424" y2="122" stroke="#52525B"/>
+                <circle cx="352" cy="104" r="5" fill="#F4F4F5"/>
+                <circle cx="424" cy="122" r="5" fill="#F4F4F5"/>
+                <text x="387" y="164" text-anchor="middle" fill="#F4F4F5" font-family="JetBrains Mono,monospace" font-size="8.5">3RD RAY CONFIRMS ONLY REAL PLANES</text>
+                <text x="260" y="238" text-anchor="middle" fill="#52525B" font-family="JetBrains Mono,monospace" font-size="9.5">GHOST RATE (5 PLANES, SIM.): 35.3% (2 CAM) -&gt; 2.8% (3 CAM) -&gt; 1.25% (+ ADS-B PRUNE)</text>
+              </svg>
+              <div class="acc-fig-cap">Orthogonal N-ray intersection and phantom rejection</div>
+            </div>
+          </div>
+        </details>
+
+        <details class="acc">
+          <summary>
+            <span class="acc-num">Guide 05</span>
+            <span class="acc-title">Why are there only 2 physical cameras, and how are 3- and 5-camera predictions built?</span>
+            <span class="acc-icon" aria-hidden="true"></span>
+          </summary>
+          <div class="acc-body">
+            <div class="acc-text">
+              <p><strong>Only 2 physical stations exist today:</strong> Jetson Orin Nano (IMX219 4K) and Raspberry Pi rpi-02 (OV5647 5MP), separated by <strong>1,406.7 m</strong>. We never claim to have tested 3 or 5 physical cameras.</p>
+              <ul>
+                <li><strong>Step 1 (Real data anchor):</strong> we take <strong>36 real 3D ADS-B trajectories</strong> recorded over the Paris site and measure real camera calibration errors (0.54 deg Jetson RMS, 0.39 deg RPi-02 RMS).</li>
+                <li><strong>Step 2 (Virtual swarm placement):</strong> we place 3 virtual stations in a <strong>2.5 km triangle</strong> or 5 virtual stations in a <strong>4.0 km ring</strong> in local ENU metres (no GPS).</li>
+                <li><strong>Step 3 (Realistic noise injection):</strong> every simulated ray adds isotropic angular error (<strong>sigma = 0.40 deg</strong>) and random clock jitter (<strong>+-50 ms</strong>).</li>
+                <li><strong>Step 4 (Exact same solver):</strong> we feed those synthetic rays into the exact production <em>triangulate_multi_rays</em> and <em>SwarmPLKFTracker</em> code to predict future hardware accuracy before building more domes.</li>
+              </ul>
+            </div>
+            <div class="acc-fig">
+              <svg viewBox="0 0 520 250" aria-label="Top-down layouts of 2 real stations vs 3 and 5 simulated virtual stations">
+                <rect x="14" y="24" width="154" height="186" fill="#0A0A0B" stroke="#F4F4F5"/>
+                <rect x="183" y="24" width="154" height="186" fill="#0A0A0B" stroke="#3F3F46" stroke-dasharray="4 3"/>
+                <rect x="352" y="24" width="154" height="186" fill="#0A0A0B" stroke="#3F3F46" stroke-dasharray="4 3"/>
+                <text x="91" y="44" text-anchor="middle" fill="#F4F4F5" font-family="JetBrains Mono,monospace" font-size="9.5">2 REAL [HARDWARE]</text>
+                <text x="260" y="44" text-anchor="middle" fill="#A1A1AA" font-family="JetBrains Mono,monospace" font-size="9.5">3 VIRTUAL [PRED.]</text>
+                <text x="429" y="44" text-anchor="middle" fill="#A1A1AA" font-family="JetBrains Mono,monospace" font-size="9.5">5 VIRTUAL [PRED.]</text>
+                <!-- 2 Real -->
+                <line x1="54" y1="126" x2="128" y2="108" stroke="#F4F4F5" stroke-width="1.2"/>
+                <rect x="49" y="121" width="10" height="10" fill="#F4F4F5"/>
+                <rect x="123" y="103" width="10" height="10" fill="#F4F4F5"/>
+                <text x="91" y="170" text-anchor="middle" fill="#F4F4F5" font-family="JetBrains Mono,monospace" font-size="9.5">1,406.7 m baseline</text>
+                <text x="91" y="188" text-anchor="middle" fill="#A1A1AA" font-family="JetBrains Mono,monospace" font-size="9">829 m med · 111 m best</text>
+                <!-- 3 Virtual -->
+                <polygon points="260,72 212,146 308,146" fill="none" stroke="#52525B" stroke-dasharray="3 3"/>
+                <rect x="255" y="67" width="10" height="10" fill="#0A0A0B" stroke="#A1A1AA"/>
+                <rect x="207" y="141" width="10" height="10" fill="#0A0A0B" stroke="#A1A1AA"/>
+                <rect x="303" y="141" width="10" height="10" fill="#0A0A0B" stroke="#A1A1AA"/>
+                <text x="260" y="170" text-anchor="middle" fill="#A1A1AA" font-family="JetBrains Mono,monospace" font-size="9.5">2.5 km triangle</text>
+                <text x="260" y="188" text-anchor="middle" fill="#52525B" font-family="JetBrains Mono,monospace" font-size="9">203 m med (sim. pred.)</text>
+                <!-- 5 Virtual -->
+                <polygon points="429,70 472,102 456,150 402,150 386,102" fill="none" stroke="#52525B" stroke-dasharray="3 3"/>
+                <rect x="424" y="65" width="9" height="9" fill="#0A0A0B" stroke="#A1A1AA"/>
+                <rect x="467" y="97" width="9" height="9" fill="#0A0A0B" stroke="#A1A1AA"/>
+                <rect x="451" y="145" width="9" height="9" fill="#0A0A0B" stroke="#A1A1AA"/>
+                <rect x="397" y="145" width="9" height="9" fill="#0A0A0B" stroke="#A1A1AA"/>
+                <rect x="381" y="97" width="9" height="9" fill="#0A0A0B" stroke="#A1A1AA"/>
+                <text x="429" y="170" text-anchor="middle" fill="#A1A1AA" font-family="JetBrains Mono,monospace" font-size="9.5">4.0 km ring</text>
+                <text x="429" y="188" text-anchor="middle" fill="#52525B" font-family="JetBrains Mono,monospace" font-size="9">98 m med (sim. pred.)</text>
+                <text x="260" y="232" text-anchor="middle" fill="#52525B" font-family="JetBrains Mono,monospace" font-size="9.5">SOLID = PHYSICAL DEPLOYMENT  ·  DASHED = MONTE-CARLO SIMULATION ON REAL ADS-B PATHS</text>
+              </svg>
+              <div class="acc-fig-cap">Transparent separation of measured hardware vs predicted swarm</div>
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- 05 · WHAT COMES NEXT -->
+    <section id="next">
+      <div class="sec-top">
+        <div>
+          <div class="eyebrow">05 · Roadmap</div>
+          <h2>What comes next.</h2>
+        </div>
+        <p class="desc">v5 models and NCNN exports are ready. Next focus: field deployment, weather fusion, and swarm scale-up.</p>
+      </div>
+
+      <div class="next-grid">
+        <div class="next-col">
+          <span class="tag">01 / Now</span>
+          <h3>Edge Deploy &amp; Dome</h3>
+          <ul>
+            <li>Deploy v5_nano_edge NCNN + INT8 verifier on RPi 4</li>
+            <li>CAD &amp; build weatherproof outdoor optical dome</li>
+            <li>Collect clear-sky multi-sensor RPi-02 flights</li>
+          </ul>
+        </div>
+        <div class="next-col">
+          <span class="tag">02 / Next</span>
+          <h3>Weather &amp; Clouds</h3>
+          <ul>
+            <li>Optical cloud cover (RBR / NRBR, oktas)</li>
+            <li>2-station stereo cloud base + METAR / Open-Meteo</li>
+            <li>Schmidt-Appleman contrails &amp; live 3D cloud deck</li>
+          </ul>
+        </div>
+        <div class="next-col">
+          <span class="tag">03 / Target</span>
+          <h3>Autonomous Swarm</h3>
+          <ul>
+            <li>3 to 5 synced sub-1,000 EUR edge stations</li>
+            <li>Real-time 3D tracking under 200 m error</li>
+            <li>Full 3D sky model for ESILV PI2 defense</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <div>
+        <img src="assets/logo-dark-full-trans.png" alt="SkyMonitor">
+        <div class="fcredits">
+          DIA: Louis Le Forestier · Baptiste Marseille<br>
+          MMN: Sarah Bontoux · Raphael Mignot · Levy Niangoran<br>
+          CCC: Baptiste Watier · Academic Tutor: Yiru Zhang
+        </div>
+      </div>
+      <div class="fright">
+        ESILV A4 PI2 · P52 · TEAM T3<br>
+        Station coordinates withheld<br>
+        Ground &amp; horizon masked
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    const STEPS = [
+      {
+        num: "01",
+        title: "Capture",
+        copy: "Wide-angle fisheye optics record the full sky alongside GPS, IMU, and 1090 MHz ADS-B broadcasts. Daily sun and aircraft sightings lock pointing to 0.6 deg while masking the ground.",
+        specs: [["OV5647 / IMX219", "Fisheye Optics"], ["1090 MHz", "ADS-B Truth"], ["<= 0.6 deg", "Pose RMS"]],
+        svg: `
+          <svg class="step-svg" viewBox="0 0 560 220" aria-hidden="true">
+            <line x1="60" y1="184" x2="500" y2="184" stroke="rgba(255,255,255,0.14)" stroke-width="1"/>
+            <path d="M120 184 A160 160 0 0 1 440 184" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="1"/>
+            <path d="M165 184 A115 115 0 0 1 395 184" fill="none" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 5"/>
+            <line x1="280" y1="176" x2="185" y2="62" stroke="#F4F4F5" stroke-width="1" stroke-opacity="0.5"/>
+            <line x1="280" y1="176" x2="280" y2="28" stroke="#F4F4F5" stroke-width="1" stroke-opacity="0.35"/>
+            <line x1="280" y1="176" x2="395" y2="78" stroke="#F4F4F5" stroke-width="1" stroke-opacity="0.5"/>
+            <circle cx="185" cy="62" r="3.5" fill="#F4F4F5"/>
+            <circle cx="395" cy="78" r="3.5" fill="#A1A1AA"/>
+            <circle cx="280" cy="176" r="10" fill="#18181B" stroke="#F4F4F5" stroke-width="1.2"/>
+            <rect x="60" y="184" width="440" height="18" fill="#111113"/>
+            <text x="165" y="48" fill="#A1A1AA" font-family="JetBrains Mono,monospace" font-size="10">AIRCRAFT</text>
+            <text x="366" y="64" fill="#52525B" font-family="JetBrains Mono,monospace" font-size="10">ADS-B REF</text>
+            <text x="242" y="206" fill="#52525B" font-family="JetBrains Mono,monospace" font-size="10">GROUND MASKED</text>
+          </svg>`
+      },
+      {
+        num: "02",
+        title: "Detect",
+        copy: "Motion-ROI ignores static clouds and forwards only moving sky patches to YOLO11n v5_edge. CropVerifier v5 rejects false alarms in 0.92 ms before ByteTrack links frames.",
+        specs: [["6-20 px", "Target Size"], ["0.92 ms", "Verifier v5"], ["48.4 ms", "Total / ROI"]],
+        svg: `
+          <svg class="step-svg" viewBox="0 0 560 220" aria-hidden="true">
+            <rect x="20" y="74" width="96" height="72" fill="#0A0A0B" stroke="rgba(255,255,255,0.18)"/>
+            <rect x="148" y="74" width="96" height="72" fill="#0A0A0B" stroke="rgba(255,255,255,0.32)"/>
+            <rect x="276" y="74" width="110" height="72" fill="#0A0A0B" stroke="rgba(255,255,255,0.52)"/>
+            <rect x="418" y="74" width="122" height="72" fill="#F4F4F5"/>
+            <line x1="116" y1="110" x2="148" y2="110" stroke="rgba(255,255,255,0.35)"/>
+            <line x1="244" y1="110" x2="276" y2="110" stroke="rgba(255,255,255,0.35)"/>
+            <line x1="386" y1="110" x2="418" y2="110" stroke="rgba(255,255,255,0.35)"/>
+            <text x="68" y="106" text-anchor="middle" fill="#A1A1AA" font-family="JetBrains Mono,monospace" font-size="10">MOTION</text>
+            <text x="68" y="122" text-anchor="middle" fill="#52525B" font-family="JetBrains Mono,monospace" font-size="9">8.0 MS</text>
+            <text x="196" y="106" text-anchor="middle" fill="#F4F4F5" font-family="JetBrains Mono,monospace" font-size="10">YOLO11N</text>
+            <text x="196" y="122" text-anchor="middle" fill="#52525B" font-family="JetBrains Mono,monospace" font-size="9">39.0 MS</text>
+            <text x="331" y="106" text-anchor="middle" fill="#F4F4F5" font-family="JetBrains Mono,monospace" font-size="10">VERIFIER</text>
+            <text x="331" y="122" text-anchor="middle" fill="#52525B" font-family="JetBrains Mono,monospace" font-size="9">0.92 MS</text>
+            <text x="479" y="106" text-anchor="middle" fill="#0A0A0B" font-family="JetBrains Mono,monospace" font-size="10" font-weight="600">BYTETRACK</text>
+            <text x="479" y="122" text-anchor="middle" fill="#3F3F46" font-family="JetBrains Mono,monospace" font-size="9">64B ENU</text>
+            <text x="280" y="176" text-anchor="middle" fill="#52525B" font-family="JetBrains Mono,monospace" font-size="10">CLOUD EDGES DISCARDED BEFORE TRACKING</text>
+          </svg>`
+      },
+      {
+        num: "03",
+        title: "Triangulate",
+        copy: "Each station emits only a 64-byte line of sight. Intersecting rays from 2 physical cameras (3-5 predicted via simulation) yields 3D position in local ENU coordinates, smoothed by a 6D Pseudo-Linear Kalman Filter.",
+        specs: [["64 B", "Per Detection"], ["N-Ray ENU", "No Zenith Singularity"], ["6D PLKF", "Kalman Filter"]],
+        svg: `
+          <svg class="step-svg" viewBox="0 0 560 220" aria-hidden="true">
+            <line x1="60" y1="184" x2="500" y2="184" stroke="rgba(255,255,255,0.14)"/>
+            <line x1="120" y1="184" x2="296" y2="54" stroke="#F4F4F5" stroke-width="1.2" stroke-opacity="0.7"/>
+            <line x1="280" y1="184" x2="296" y2="54" stroke="rgba(255,255,255,0.45)" stroke-dasharray="4 4"/>
+            <line x1="440" y1="184" x2="296" y2="54" stroke="#F4F4F5" stroke-width="1.2" stroke-opacity="0.7"/>
+            <circle cx="296" cy="54" r="14" fill="none" stroke="rgba(255,255,255,0.22)"/>
+            <circle cx="296" cy="54" r="4" fill="#F4F4F5"/>
+            <rect x="112" y="176" width="16" height="16" fill="#0A0A0B" stroke="#F4F4F5"/>
+            <rect x="272" y="176" width="16" height="16" fill="#0A0A0B" stroke="#A1A1AA"/>
+            <rect x="432" y="176" width="16" height="16" fill="#0A0A0B" stroke="#F4F4F5"/>
+            <text x="296" y="30" text-anchor="middle" fill="#F4F4F5" font-family="JetBrains Mono,monospace" font-size="10">3D FIX (PRED. SIM. 98 m @ 5 CAM)</text>
+            <text x="120" y="210" text-anchor="middle" fill="#52525B" font-family="JetBrains Mono,monospace" font-size="9">ST-01</text>
+            <text x="280" y="210" text-anchor="middle" fill="#52525B" font-family="JetBrains Mono,monospace" font-size="9">ST-02</text>
+            <text x="440" y="210" text-anchor="middle" fill="#52525B" font-family="JetBrains Mono,monospace" font-size="9">ST-03</text>
+          </svg>`
+      },
+      {
+        num: "04",
+        title: "Command",
+        copy: "Tracks stream live into the Next.js 14 dashboard showing a 3D dome, polar radar, dual cameras, and tactical map. Next milestone adds live clouds, METAR ceilings, and contrail physics.",
+        specs: [["FastAPI", "Central Hub"], ["Next.js 14", "C2 Dashboard"], ["Three.js", "3D Dome"]],
+        svg: `
+          <svg class="step-svg" viewBox="0 0 560 220" aria-hidden="true">
+            <rect x="70" y="34" width="420" height="152" fill="#0A0A0B" stroke="rgba(255,255,255,0.2)"/>
+            <line x1="70" y1="58" x2="490" y2="58" stroke="rgba(255,255,255,0.1)"/>
+            <circle cx="88" cy="46" r="2.5" fill="#52525B"/>
+            <circle cx="100" cy="46" r="2.5" fill="#52525B"/>
+            <circle cx="112" cy="46" r="2.5" fill="#52525B"/>
+            <rect x="92" y="76" width="160" height="90" fill="#111113" stroke="rgba(255,255,255,0.08)"/>
+            <circle cx="172" cy="121" r="30" fill="none" stroke="rgba(255,255,255,0.2)"/>
+            <circle cx="172" cy="121" r="14" fill="none" stroke="rgba(255,255,255,0.1)"/>
+            <circle cx="186" cy="108" r="2.5" fill="#F4F4F5"/>
+            <rect x="270" y="76" width="198" height="40" fill="#111113" stroke="rgba(255,255,255,0.08)"/>
+            <rect x="270" y="126" width="198" height="40" fill="#111113" stroke="rgba(255,255,255,0.08)"/>
+            <text x="284" y="100" fill="#F4F4F5" font-family="JetBrains Mono,monospace" font-size="10">LIVE TRACKS  ·  3D + 2D</text>
+            <text x="284" y="150" fill="#A1A1AA" font-family="JetBrains Mono,monospace" font-size="10">NEXT: CLOUDS + METAR</text>
+          </svg>`
+      }
+    ];
+
+    const VERSIONS = [
+      { id: "v0", label: "v0", tag: "Oct 2026 · Baseline", name: "YOLO11n (COCO)", copy: "Unmodified pretrained weights miss tiny 6-20 px aircraft in fisheye imagery.", nums: [["0.0%", "Strict F1"], ["0.0%", "Precision"], ["0.0%", "Recall"], ["74.0 ms", "CPU ms"]] },
+      { id: "ref", label: "Ref", tag: "Nov 2026 · ESILV", name: "Reference Baseline", copy: "Official 2026-11-14 benchmark across 715 ADS-B aircraft passes.", nums: [["8.7%", "Overall Recall"], ["16.1%", "< 25k ft"], ["3.2%", ">= 25k ft"], ["715", "Passes"]] },
+      { id: "v2", label: "v2", tag: "21 Dec 2026 · Archived", name: "YOLO11s v2_final", copy: "First fine-tuned checkpoint on calibrated Jetson flight clips.", nums: [["3.8%", "ADS-B F1"], ["12.5%", "Precision"], ["165.8 ms", "CPU ms"], ["18.3 MB", "Weights"]] },
+      { id: "v3", label: "v3", tag: "22 Dec 2026 · Completed", name: "YOLO11s v3", copy: "4,999 tiles, sky mask, 528 recovered clips, and synthetic cruise targets.", nums: [["19.4%", "Micro F1"], ["30.8%", "Full Recall"], ["171.3 ms", "CPU ms"], ["0.41", "Full FP/neg"]] },
+      { id: "p2", label: "v3-P2", tag: "22 Dec 2026 · Experiment", name: "YOLO11s-P2", copy: "Stride-4 head broke COCO weight transfer (297/593 layers) and underfitted.", nums: [["0.0%", "Micro F1"], ["238.3 ms", "CPU ms"], ["297", "Layers"], ["18.8 MB", "Weights"]] },
+      { id: "v4", label: "v4", tag: "22 Dec 2026 · Box Precision", name: "YOLO11s v4_hnm + VerV4", copy: "Spatial Hard-Negative Mining plus MobileNetV3 crop classifier. Tightest boxes on Jetson.", nums: [["16.1%", "Strict F1"], ["22.6%", "Micro F1"], ["127.0 ms", "CPU ms"], ["262", "RPi-02 FP"]] },
+      { id: "v5s", label: "v5s", tag: "30 Dec 2026 · Multi-Sensor", name: "YOLO11s v5 + VerV5", copy: "24-day Jetson + RPi-02 + cross-sensor HNM + tar1090-db ICAO labels.", nums: [["24.2%", "ADS-B F1"], ["36.4%", "Precision"], ["94.3 ms", "ONNX ms"], ["52", "RPi FP (-80%)"]] },
+      { id: "v5n", label: "v5 Edge", tag: "30 Dec 2026 · Best Edge / Pi", name: "YOLO11n v5_edge (NCNN)", copy: "Pretrained on dut-anti-uav, 5.25 MB, NCNN ARM exported (8.80 MB). Leads speed, F1, and cloud rejection.", nums: [["26.2%", "ADS-B F1"], ["47.1%", "Precision"], ["39.0 ms", "ONNX ms"], ["7", "RPi FP (-97%)"]] }
+    ];
+
+    const FALLBACK_CLIPS = [
+      { mp4: "assets/det_clip_1.mp4", gif: "assets/det_clip_1.gif", poster: "assets/det_clip_1.jpg", title: "Track 01", utc: "11:28:30 UTC", model_label: "YOLO11n v5_edge", det_frames: "11 / 26", avg_conf: "18%" },
+      { mp4: "assets/det_clip_2.mp4", gif: "assets/det_clip_2.gif", poster: "assets/det_clip_2.jpg", title: "Track 02", utc: "12:31:48 UTC", model_label: "YOLO11s v4_hnm + VerV4", det_frames: "12 / 37", avg_conf: "27%" },
+      { mp4: "assets/det_clip_3.mp4", gif: "assets/det_clip_3.gif", poster: "assets/det_clip_3.jpg", title: "Track 03", utc: "11:32:09 UTC", model_label: "YOLO11n v5_edge", det_frames: "10 / 40", avg_conf: "18%" }
+    ];
+
+    // Render How It Works
+    let activeStep = 0;
+    const stepList = document.getElementById("step-list");
+    const stepStage = document.getElementById("step-stage");
+    function drawSteps() {
+      stepList.innerHTML = STEPS.map((s, i) => `
+        <button class="step-btn ${i === activeStep ? "active" : ""}" data-i="${i}">
+          <span class="num">${s.num}</span>
+          <span class="ttl">${s.title}</span>
+          <span class="arr">&rarr;</span>
+        </button>
+      `).join("");
+      stepList.querySelectorAll(".step-btn").forEach(b => b.addEventListener("click", () => {
+        activeStep = Number(b.dataset.i);
+        drawSteps();
+      }));
+      const cur = STEPS[activeStep];
+      stepStage.innerHTML = `
+        ${cur.svg}
+        <p class="step-copy">${cur.copy}</p>
+        <div class="spec-strip">${cur.specs.map(([v, k]) => `<div><b>${v}</b><span>${k}</span></div>`).join("")}</div>
+      `;
+    }
+    drawSteps();
+
+    // Render Versions (default to v5 Edge)
+    let activeVer = "v5n";
+    const vstrip = document.getElementById("vstrip");
+    const vspot = document.getElementById("vspot");
+    function drawVersions() {
+      vstrip.innerHTML = VERSIONS.map(v => `
+        <button class="vtab ${v.id === activeVer ? "active" : ""}" data-id="${v.id}" role="tab" aria-selected="${v.id === activeVer}">${v.label}</button>
+      `).join("");
+      vstrip.querySelectorAll(".vtab").forEach(b => b.addEventListener("click", () => {
+        activeVer = b.dataset.id;
+        drawVersions();
+      }));
+      const v = VERSIONS.find(x => x.id === activeVer);
+      vspot.innerHTML = `
+        <div>
+          <div class="vspot-tag">${v.tag}</div>
+          <h3>${v.name}</h3>
+          <p>${v.copy}</p>
+        </div>
+        <div class="vnums">
+          ${v.nums.map(([n, l]) => `<div class="vnum"><b>${n}</b><span>${l}</span></div>`).join("")}
+        </div>
+      `;
+    }
+    drawVersions();
+
+    // Comparison bars
+    document.getElementById("bars-v4").innerHTML = [
+      ["Strict F1 (IoU >= 0.5)", "12.9% -> 25.9%", 25.9 / 55 * 100, true],
+      ["ADS-B Precision", "38.1% -> 50.2%", 50.2 / 55 * 100, true],
+      ["FP / Empty Sky (-51%)", "0.41 -> 0.20", 0.20 / 0.45 * 100, false],
+      ["Center Error (/2)", "5.2 px -> 2.6 px", 2.6 / 6 * 100, false]
+    ].map(([l, v, w, hero]) => `
+      <div class="barrow">
+        <div class="barrow-top"><span class="lbl">${l}</span><span class="val">${v}</span></div>
+        <div class="track"><div class="fill ${hero ? "" : "muted"}" style="width:${w.toFixed(1)}%"></div></div>
+      </div>
+    `).join("");
+
+    document.getElementById("bars-rpi").innerHTML = [
+      ["v4_hnm (c=0.20)", "262 FP (baseline)", 100, false],
+      ["v5_small (c=0.15)", "52 FP (-80.2%)", 52 / 262 * 100, false],
+      ["v5_nano_edge (c=0.15)", "7 FP (-97.3%)", Math.max(3, 7 / 262 * 100), true],
+      ["CropVerifier v5 (val)", "80.9% (+15.8 pts)", 80.9, true]
+    ].map(([l, v, w, hero]) => `
+      <div class="barrow">
+        <div class="barrow-top"><span class="lbl">${l}</span><span class="val">${v}</span></div>
+        <div class="track"><div class="fill ${hero ? "" : "muted"}" style="width:${w.toFixed(1)}%"></div></div>
+      </div>
+    `).join("");
+
+    // Ghost-target rejection (simulated prediction)
+    document.getElementById("ghosts").innerHTML = [
+      ["2 cam (raw, sim)", 35.28, "35.3%", false],
+      ["3 cam (min 2, pred)", 7.43, "7.4%", false],
+      ["3 cam (consensus, pred)", 2.75, "2.8%", true],
+      ["3 cam + ADS-B prune (pred)", 1.25, "1.25%", true]
+    ].map(([l, p, d, hero]) => `
+      <div class="ladder-row">
+        <div class="l ${hero ? "hero-l" : ""}">${l}</div>
+        <div class="track"><div class="fill ${hero ? "" : "muted"}" style="width:${Math.max(4, p / 38 * 100).toFixed(1)}%"></div></div>
+        <div class="v">${d}</div>
+      </div>
+    `).join("");
+
+    // Render MP4 clips (with GIF fallback)
+    function drawClips(clips) {
+      document.getElementById("gif-grid").innerHTML = clips.map(c => `
+        <div class="media-card">
+          ${c.mp4
+            ? `<video src="${c.mp4}" poster="${c.poster || ""}" autoplay muted loop playsinline controls aria-label="${c.title} aircraft detection"></video>`
+            : `<img src="${c.gif}" alt="${c.title} animated aircraft detection">`}
+          <div class="media-meta">
+            <b>${c.title}</b>
+            <span>${c.det_frames} hits · ${c.avg_conf}</span>
+          </div>
+        </div>
+      `).join("");
+    }
+    drawClips(FALLBACK_CLIPS);
+    fetch("./data/clips_meta.json", { cache: "no-store" })
+      .then(r => r.ok ? r.json() : null)
+      .then(j => { if (Array.isArray(j) && j.length) drawClips(j); })
+      .catch(() => {});
+
+    // Interactive Real vs Predicted Scatter & Top-Down Track (Palier 2 v5 + Palier 3 PLKF)
+    const FALLBACK_SCATTER = {"series":{"cam1_opt":{"label":"1 cam \u00b7 Optical v5 [Real]","is_simulated":false,"median_m":6147,"mape_pct":156.3,"n_total":161,"pts":[[1.2,14.42,13224],[1.32,16.14,14813],[1.34,12.36,11015],[1.4,12.36,10963],[1.46,9.83,8372],[1.46,10.12,8658],[1.46,9.43,7971],[1.46,10.07,8610],[1.5,17.14,15637],[1.57,17.94,16364],[1.65,15.79,14141],[1.76,12.59,10822],[1.76,12.4,10640],[1.76,12.84,11072],[1.76,12.85,11087],[1.79,16.57,14782],[1.89,18.01,16117],[1.95,11.1,9145],[1.97,15.55,13584],[2.05,15.6,13556],[2.12,17.99,15877],[2.15,13.13,10980],[2.24,13.96,11713],[2.43,21.74,19311],[2.81,26.0,25664],[3.05,26.0,24731],[3.45,19.21,15752],[6.16,21.65,15490],[10.97,7.73,3240],[10.98,9.68,1297],[11.02,15.03,4008],[11.12,9.45,1666],[11.21,9.05,2159],[11.22,10.87,355],[11.3,10.63,674],[11.37,6.56,4809],[11.37,10.36,1010],[11.37,7.36,4013],[11.4,13.16,1762],[11.42,8.77,2648],[11.48,7.03,4444],[11.76,7.8,3965],[11.78,11.1,678],[11.79,10.57,1214],[11.83,10.12,1715],[11.83,9.77,2062],[11.86,9.94,1921],[11.98,10.04,1944],[11.99,10.43,1554],[12.06,8.9,3157],[12.14,9.52,2624],[12.16,8.72,3440],[12.24,10.28,1960],[12.29,10.27,2019],[12.69,8.43,4260],[12.87,6.91,5952],[12.93,8.82,4116],[12.98,8.97,4005],[13.0,9.95,3048],[13.11,9.02,4091],[13.15,10.19,2964],[13.17,9.63,3537],[13.26,10.55,2717],[13.26,9.86,3404],[13.26,7.65,5614],[13.42,7.34,6075],[13.44,9.76,3677],[13.6,9.58,4023],[13.62,12.17,1446],[13.63,10.34,3294],[13.68,12.18,1499],[13.73,8.33,5404],[13.75,14.29,541],[13.9,9.3,4601],[13.94,10.51,3431],[13.98,13.6,376],[14.01,8.63,5380],[14.06,13.04,1013],[14.09,10.13,3963],[14.33,6.88,7455],[14.33,12.23,2103],[14.36,13.48,886],[14.51,9.86,4647],[14.72,10.48,4246],[14.89,11.25,3635],[15.08,8.75,6332],[15.09,8.73,6362],[15.12,9.67,5450],[15.22,10.64,4582],[15.36,9.99,5373],[15.36,6.75,8608],[15.39,9.24,6147],[15.48,8.3,7184],[15.57,10.41,5163],[15.62,7.08,8542],[15.98,8.84,7131],[15.98,9.08,6892],[16.0,13.64,2354],[16.01,10.69,5322],[16.11,11.01,5097],[16.15,10.17,5980],[16.23,11.22,5010],[16.36,10.45,5907],[16.48,10.63,5846],[16.5,10.2,6296],[16.58,11.86,4720],[16.73,15.12,1614],[16.77,11.28,5490],[16.77,11.32,5453],[16.95,14.72,2229],[16.97,9.23,7746],[17.36,9.06,8300],[17.45,12.17,5278],[17.45,13.38,4069],[17.76,6.52,11239],[17.78,10.34,7443],[17.9,9.8,8099],[18.23,11.03,7201],[18.4,11.0,7401],[18.44,7.73,10708],[18.65,11.95,6708],[18.93,6.77,12167],[19.06,10.46,8603],[19.27,10.84,8429],[19.46,10.81,8646],[19.51,9.31,10201],[19.54,8.75,10785],[19.59,12.1,7495],[19.76,10.03,9728],[19.93,9.53,10405],[19.95,10.06,9881],[19.99,9.52,10470],[20.13,9.22,10910],[20.33,9.66,10667],[20.35,11.69,8654],[20.36,10.69,9674],[20.39,11.0,9385],[20.41,9.06,11351],[20.54,7.38,13162],[20.78,8.72,12061],[21.2,11.55,9647],[21.2,11.27,9934],[21.29,9.27,12017],[21.4,10.32,11079],[21.6,9.0,12603],[21.74,8.85,12892],[21.76,9.52,12245],[21.76,13.38,8376],[21.83,14.49,7347],[22.23,12.12,10100]]},"cam1_ml":{"label":"1 cam \u00b7 LightGBM v5 [Real]","is_simulated":false,"median_m":1437,"mape_pct":23.2,"n_total":161,"pts":[[1.2,1.6,397],[1.32,1.74,419],[1.34,1.62,282],[1.4,1.42,19],[1.46,2.63,1173],[1.46,2.53,1069],[1.46,9.02,7554],[1.46,1.36,105],[1.5,2.51,1003],[1.57,2.42,844],[1.65,1.86,213],[1.76,4.14,2377],[1.76,1.41,353],[1.76,2.64,875],[1.76,1.45,315],[1.76,1.44,322],[1.79,1.85,54],[1.89,2.08,189],[1.95,2.03,82],[1.97,3.15,1186],[2.05,1.92,129],[2.12,2.26,148],[2.15,1.98,176],[2.24,2.51,265],[2.43,2.2,228],[2.81,4.23,1421],[3.05,5.59,2542],[3.45,4.18,721],[6.16,6.62,458],[10.94,14.34,3393],[10.97,14.82,3853],[10.98,11.69,712],[11.02,11.49,470],[11.12,11.41,291],[11.21,9.92,1290],[11.22,14.97,3750],[11.3,9.6,1701],[11.37,12.61,1240],[11.37,12.84,1474],[11.37,12.88,1512],[11.4,12.31,917],[11.42,14.41,2990],[11.48,9.11,2369],[11.66,6.73,4932],[11.76,11.68,86],[11.78,11.28,493],[11.79,15.48,3693],[11.83,10.33,1499],[11.83,12.09,254],[11.86,13.01,1147],[11.98,5.29,6693],[11.99,11.75,233],[12.06,11.03,1030],[12.14,12.95,813],[12.16,14.77,2613],[12.24,11.27,968],[12.29,12.78,486],[12.69,15.71,3023],[12.71,11.82,891],[12.87,23.29,10421],[12.93,7.76,5175],[12.98,16.86,3885],[13.0,2.78,10218],[13.11,13.89,775],[13.15,14.9,1742],[13.17,15.82,2652],[13.26,17.28,4016],[13.26,14.2,936],[13.26,17.55,4287],[13.42,12.85,570],[13.44,12.54,897],[13.6,12.17,1437],[13.6,12.37,1230],[13.62,11.33,2282],[13.63,15.41,1777],[13.68,11.4,2284],[13.73,17.59,3863],[13.75,11.07,2679],[13.9,12.21,1693],[13.94,13.31,635],[13.98,16.99,3014],[14.01,18.38,4364],[14.06,2.13,11924],[14.09,7.64,6454],[14.33,21.42,7088],[14.33,10.49,3841],[14.36,17.79,3429],[14.4,14.74,342],[14.51,15.85,1346],[14.72,16.12,1398],[14.89,14.3,589],[15.08,16.71,1630],[15.09,20.61,5516],[15.12,17.26,2142],[15.22,16.03,810],[15.36,15.04,323],[15.36,15.77,414],[15.39,15.19,200],[15.48,12.6,2881],[15.57,14.08,1487],[15.62,16.48,855],[15.7,14.91,780],[15.98,22.21,6236],[15.98,18.12,2143],[16.0,16.92,919],[16.01,17.81,1798],[16.11,15.99,119],[16.15,15.7,452],[16.23,15.24,992],[16.36,16.17,186],[16.48,16.24,237],[16.5,16.84,344],[16.58,16.76,179],[16.73,9.59,7137],[16.77,21.64,4874],[16.77,17.9,1129],[16.89,16.35,541],[16.95,16.78,171],[16.97,18.07,1096],[17.36,17.18,179],[17.45,15.05,2403],[17.45,15.8,1653],[17.76,18.02,257],[17.78,16.78,999],[17.9,24.09,6196],[18.23,17.8,424],[18.4,16.84,1556],[18.44,26.0,10226],[18.65,17.09,1562],[18.93,22.62,3687],[18.94,16.6,2331],[19.06,17.03,2033],[19.27,17.07,2206],[19.46,17.12,2338],[19.51,18.65,865],[19.54,21.55,2013],[19.59,17.48,2117],[19.76,16.94,2825],[19.93,20.57,643],[19.95,16.92,3022],[19.99,26.0,9600],[20.13,17.61,2521],[20.33,17.01,3319],[20.35,16.64,3707],[20.36,21.3,934],[20.36,21.63,1265],[20.39,21.18,789],[20.41,26.0,11210],[20.54,17.69,2855],[20.78,17.9,2872],[21.2,23.05,1852],[21.2,4.8,16402],[21.29,26.0,5757],[21.4,24.11,2709],[21.6,23.76,2152],[21.74,21.9,162],[21.76,26.0,11708],[21.76,26.0,6471],[21.83,5.91,15919],[22.23,24.27,2047]]},"cam2":{"label":"2 cam \u00b7 Sim (1.4 km)","is_simulated":true,"median_m":435,"mape_pct":7.2,"n_total":521,"pts":[[1.61,1.63,33],[1.93,1.97,57],[2.13,2.11,29],[2.52,2.52,9],[2.64,2.57,70],[2.83,2.81,27],[2.87,2.84,47],[3.02,3.11,104],[3.7,3.94,248],[3.88,3.8,82],[4.03,4.14,131],[4.19,4.2,26],[4.32,4.24,88],[4.39,4.44,54],[4.47,4.61,143],[4.53,4.68,161],[4.59,4.63,37],[4.74,4.57,176],[4.8,4.81,19],[4.9,4.74,162],[4.93,4.9,43],[5.01,4.88,138],[5.07,5.14,74],[5.26,5.42,166],[5.36,5.17,196],[5.43,5.63,215],[5.5,5.8,316],[5.61,5.67,63],[5.62,5.66,48],[5.8,5.45,353],[5.89,6.08,192],[5.93,5.86,80],[5.97,5.88,105],[6.0,5.73,271],[6.06,6.01,71],[6.11,6.39,279],[6.12,6.07,65],[6.19,6.18,24],[6.28,6.49,220],[6.31,5.98,336],[6.32,6.63,311],[6.45,6.83,384],[6.52,6.17,353],[6.53,6.53,19],[6.56,5.99,577],[6.64,6.58,59],[6.66,6.49,176],[6.72,6.43,294],[6.75,6.84,93],[6.8,6.59,215],[6.87,6.49,390],[6.95,6.32,633],[7.01,7.02,31],[7.05,6.76,292],[7.14,6.87,269],[7.31,7.28,60],[7.45,7.41,66],[7.67,7.67,43],[7.76,7.34,426],[7.85,7.65,208],[7.98,7.35,633],[8.18,7.68,496],[8.24,8.23,83],[8.51,8.57,78],[8.74,8.54,202],[8.87,8.61,257],[9.1,9.29,189],[9.37,9.21,162],[9.69,9.76,136],[11.29,10.54,756],[11.48,11.26,242],[12.04,11.7,343],[12.17,11.85,344],[12.29,12.22,96],[12.83,13.17,353],[12.99,10.01,2979],[13.08,12.7,399],[13.18,12.81,373],[13.42,14.17,1958],[13.65,13.93,305],[13.85,12.59,1267],[14.02,12.92,1102],[14.15,12.91,1241],[14.27,9.17,5095],[14.43,8.25,6187],[14.77,14.25,522],[14.9,15.61,718],[15.32,15.06,269],[15.64,14.39,1255],[15.94,12.95,2999],[16.01,13.3,2709],[16.12,16.05,85],[16.23,14.36,1873],[16.64,15.93,717],[16.79,8.63,8158],[16.95,16.72,240],[17.12,16.38,749],[17.37,16.69,686],[17.5,16.43,1071],[17.56,18.85,1303],[17.61,17.46,171],[17.66,14.24,3420],[17.79,15.15,2639],[17.87,16.49,1406],[18.05,15.46,2593],[18.12,13.94,4186],[18.25,13.94,4319],[18.38,16.61,1783],[18.48,16.29,2189],[18.7,19.54,845],[19.1,18.72,435],[19.48,14.32,5165],[19.58,21.59,2013],[19.97,17.75,2228],[20.25,14.43,5826],[20.68,14.25,6429],[20.79,14.29,6502],[20.87,21.53,669],[20.9,19.18,1718],[20.96,16.83,4133],[21.05,21.49,453],[21.18,16.98,4201],[21.33,17.22,4122],[21.47,20.64,856],[21.73,18.45,3296],[21.76,20.03,1728],[21.86,19.41,2453],[21.92,19.48,2440],[22.05,20.13,1930],[22.12,20.34,1786],[22.21,20.7,1507],[22.35,21.08,1265],[22.4,21.78,623],[22.44,21.37,1075],[22.47,23.69,1222],[22.51,20.52,1986],[22.52,20.74,1776],[22.53,21.27,1273],[22.55,19.69,2859],[22.59,20.0,2595],[22.62,22.29,362],[22.68,22.59,93],[22.73,20.96,1766],[22.75,19.69,3058],[22.77,23.08,311],[22.85,22.11,742],[22.9,20.05,2858],[22.97,22.0,976],[23.06,22.04,1022],[23.15,21.67,1478],[23.19,16.95,6244],[23.26,17.39,5877],[23.3,17.03,6273],[23.32,18.91,4414],[23.39,16.69,6701],[23.49,17.69,5805],[23.64,20.92,2727],[23.81,20.91,2914],[23.89,21.57,2326],[23.98,20.77,3220]]},"cam3":{"label":"3 cam \u00b7 Prediction (sim, 2.5 km)","is_simulated":true,"median_m":203,"mape_pct":2.3,"n_total":521,"pts":[[1.61,1.61,13],[1.93,1.92,20],[2.13,2.1,39],[2.52,2.47,49],[2.64,2.61,31],[2.83,2.86,30],[2.87,2.89,16],[3.02,3.0,21],[3.7,3.71,16],[3.88,3.95,74],[4.03,4.06,25],[4.19,4.2,17],[4.32,4.22,112],[4.39,4.46,68],[4.47,4.43,43],[4.53,4.54,19],[4.59,4.51,88],[4.74,4.75,10],[4.8,4.79,24],[4.9,4.89,28],[4.93,4.92,21],[5.01,4.97,58],[5.07,5.03,43],[5.26,5.31,52],[5.36,5.45,84],[5.43,5.51,95],[5.5,5.48,34],[5.61,5.56,60],[5.62,5.6,21],[5.8,6.0,204],[5.89,6.03,144],[5.93,5.89,43],[5.97,6.02,51],[6.0,6.0,24],[6.06,6.25,182],[6.11,6.28,165],[6.12,6.24,121],[6.19,6.3,112],[6.28,6.37,98],[6.31,6.26,47],[6.32,6.21,118],[6.45,6.36,101],[6.52,6.46,57],[6.53,6.7,171],[6.56,6.49,75],[6.64,6.71,68],[6.66,6.68,18],[6.72,6.82,107],[6.75,6.81,66],[6.8,6.9,97],[6.87,6.91,51],[6.95,6.87,75],[7.01,7.01,19],[7.05,7.07,29],[7.14,7.37,226],[7.31,7.24,99],[7.45,7.46,71],[7.67,7.67,57],[7.76,7.85,96],[7.85,7.96,124],[7.98,8.33,350],[8.18,8.39,210],[8.24,8.25,45],[8.51,8.54,58],[8.74,8.79,65],[8.87,8.84,42],[9.1,9.06,59],[9.37,9.66,293],[9.69,9.66,69],[11.29,11.19,107],[11.48,11.21,275],[12.04,11.86,176],[12.17,11.98,202],[12.29,12.24,68],[12.83,12.85,48],[12.99,12.07,919],[13.08,13.06,62],[13.18,12.84,348],[13.42,13.44,56],[13.65,13.75,119],[13.85,13.62,248],[14.02,14.19,179],[14.15,13.96,197],[14.27,13.77,499],[14.43,13.8,634],[14.77,14.95,205],[14.9,15.62,719],[15.32,15.56,276],[15.64,15.21,433],[15.94,15.61,349],[16.01,15.71,306],[16.12,16.03,92],[16.23,15.69,537],[16.64,16.23,416],[16.79,16.66,148],[16.95,15.67,1291],[17.12,16.86,271],[17.37,17.4,36],[17.5,18.02,526],[17.56,17.86,313],[17.61,17.3,304],[17.66,17.42,234],[17.79,17.12,680],[17.87,17.61,291],[18.05,17.62,439],[18.12,18.24,163],[18.25,18.96,710],[18.38,17.96,430],[18.48,17.66,824],[18.7,18.01,697],[19.1,19.3,270],[19.48,19.91,433],[19.58,18.8,785],[19.97,19.03,945],[20.25,19.87,379],[20.68,19.1,1585],[20.79,19.3,1495],[20.87,21.47,607],[20.9,20.01,884],[20.96,20.25,713],[21.05,20.43,616],[21.18,21.23,74],[21.33,20.09,1257],[21.47,20.3,1175],[21.73,22.16,463],[21.76,20.2,1560],[21.86,21.27,595],[21.92,21.01,906],[22.05,21.04,1016],[22.12,21.16,961],[22.21,21.74,484],[22.35,21.45,894],[22.4,23.23,836],[22.44,21.64,801],[22.47,20.69,1784],[22.51,21.43,1086],[22.52,21.16,1360],[22.53,20.82,1721],[22.55,22.88,335],[22.59,21.15,1441],[22.62,21.64,980],[22.68,21.75,928],[22.73,22.56,184],[22.75,20.88,1869],[22.77,22.4,386],[22.85,23.5,667],[22.9,21.73,1178],[22.97,21.72,1255],[23.06,22.1,959],[23.15,22.33,824],[23.19,23.02,167],[23.26,22.71,557],[23.3,23.3,88],[23.32,23.72,403],[23.39,22.3,1092],[23.49,23.17,322],[23.64,23.29,354],[23.81,23.82,14],[23.89,22.37,1556],[23.98,23.33,656]]},"cam5":{"label":"5 cam \u00b7 Prediction (sim, 4.0 km)","is_simulated":true,"median_m":97,"mape_pct":1.4,"n_total":521,"pts":[[1.61,1.61,11],[1.93,1.93,12],[2.13,2.13,11],[2.52,2.53,10],[2.64,2.63,25],[2.83,2.82,15],[2.87,2.88,27],[3.02,3.01,12],[3.7,3.64,58],[3.88,3.87,29],[4.03,3.99,51],[4.19,4.17,29],[4.32,4.34,25],[4.39,4.38,20],[4.47,4.47,15],[4.53,4.49,40],[4.59,4.52,72],[4.74,4.71,32],[4.8,4.82,21],[4.9,4.91,13],[4.93,4.97,45],[5.01,5.03,28],[5.07,5.02,54],[5.26,5.21,60],[5.36,5.28,83],[5.43,5.42,20],[5.5,5.45,45],[5.61,5.57,48],[5.62,5.58,40],[5.8,5.78,26],[5.89,5.85,43],[5.93,5.91,27],[5.97,5.93,43],[6.0,6.05,56],[6.06,6.1,41],[6.11,6.1,15],[6.12,6.04,84],[6.19,6.13,56],[6.28,6.27,17],[6.31,6.25,59],[6.32,6.39,73],[6.45,6.54,99],[6.52,6.47,58],[6.53,6.47,78],[6.56,6.51,56],[6.64,6.59,52],[6.66,6.83,168],[6.72,6.78,68],[6.75,6.79,46],[6.8,6.78,18],[6.87,6.9,32],[6.95,6.86,88],[7.01,6.99,29],[7.05,7.18,138],[7.14,7.22,86],[7.31,7.09,221],[7.45,7.65,196],[7.67,7.64,69],[7.76,7.6,166],[7.85,8.13,283],[7.98,7.84,142],[8.18,8.07,114],[8.24,8.26,56],[8.51,8.46,52],[8.74,8.74,18],[8.87,8.92,50],[9.1,9.17,91],[9.37,9.45,80],[9.69,9.73,91],[11.29,11.23,65],[11.48,11.45,54],[12.04,11.78,261],[12.17,11.74,430],[12.29,12.34,132],[12.83,12.74,95],[12.99,12.52,473],[13.08,12.99,98],[13.18,13.0,186],[13.42,13.29,130],[13.65,13.9,259],[13.85,13.85,18],[14.02,13.88,147],[14.15,13.85,303],[14.27,13.38,882],[14.43,13.6,838],[14.77,14.94,191],[14.9,14.9,140],[15.32,15.39,76],[15.64,15.54,135],[15.94,15.96,124],[16.01,16.09,130],[16.12,16.34,227],[16.23,15.9,332],[16.64,16.69,61],[16.79,16.61,204],[16.95,17.1,152],[17.12,17.13,55],[17.37,17.53,171],[17.5,17.51,73],[17.56,18.36,814],[17.61,18.2,592],[17.66,17.96,303],[17.79,18.12,343],[17.87,17.25,629],[18.05,18.04,32],[18.12,18.12,46],[18.25,19.0,751],[18.38,18.32,105],[18.48,18.37,112],[18.7,18.72,50],[19.1,19.69,592],[19.48,18.53,955],[19.58,19.54,99],[19.97,20.25,287],[20.25,19.39,861],[20.68,20.37,318],[20.79,20.49,312],[20.87,21.11,243],[20.9,21.0,125],[20.96,21.3,347],[21.05,21.26,222],[21.18,21.0,184],[21.33,22.48,1146],[21.47,21.31,199],[21.73,22.05,344],[21.76,22.6,841],[21.86,21.82,66],[21.92,22.3,379],[22.05,22.32,272],[22.12,21.63,497],[22.21,21.45,754],[22.35,22.1,253],[22.4,22.5,155],[22.44,21.84,603],[22.47,21.29,1180],[22.51,21.83,681],[22.52,21.62,905],[22.53,22.61,111],[22.55,20.98,1568],[22.59,22.15,445],[22.62,22.64,39],[22.68,20.66,2020],[22.73,22.69,46],[22.75,22.69,122],[22.77,20.89,1887],[22.85,21.33,1524],[22.9,22.95,107],[22.97,22.91,133],[23.06,22.41,656],[23.15,22.48,667],[23.19,21.6,1595],[23.26,23.18,108],[23.3,21.64,1661],[23.32,23.29,76],[23.39,23.27,132],[23.49,22.16,1330],[23.64,23.32,338],[23.81,23.6,215],[23.89,23.83,82],[23.98,23.77,221]]}},"real_2cam":[{"icao":"398560","true_km":6.5,"pred_km":5.63,"err_m":1932,"alt_err_m":704},{"icao":"398560","true_km":6.5,"pred_km":3.62,"err_m":4343,"alt_err_m":91},{"icao":"3949EF","true_km":3.34,"pred_km":3.55,"err_m":271,"alt_err_m":204},{"icao":"3965B3","true_km":5.8,"pred_km":5.9,"err_m":111,"alt_err_m":12},{"icao":"39CF08","true_km":5.44,"pred_km":2.41,"err_m":3526,"alt_err_m":1100},{"icao":"39CF08","true_km":5.44,"pred_km":8.2,"err_m":4519,"alt_err_m":4364},{"icao":"AC0906","true_km":4.78,"pred_km":1.27,"err_m":3750,"alt_err_m":2803},{"icao":"AC0906","true_km":4.78,"pred_km":1.18,"err_m":3862,"alt_err_m":2852}],"topdown":{"track_id":"2026-11-14_3991E2","true_path_km":[[-7.42,-4.15],[-7.07,-4.12],[-6.74,-4.09],[-6.46,-4.06],[-6.21,-4.04],[-5.91,-4.01],[-5.42,-3.97],[-4.3,-3.87],[-4.23,-3.86],[-4.12,-3.85],[-3.89,-3.83],[-3.83,-3.83],[-3.6,-3.81],[-2.77,-3.73],[-1.93,-3.67],[-0.76,-3.58],[2.27,-3.32],[2.89,-3.25],[2.99,-3.24],[3.04,-3.24],[3.26,-3.21],[4.34,-3.1],[4.82,-3.07],[5.46,-3.01],[5.56,-3.0],[5.85,-2.98],[6.03,-2.97],[6.6,-2.93],[7.07,-2.89],[7.47,-2.85]],"modes":{"cam2":{"label":"2 cam \u00b7 Sim (1.4 km)","is_simulated":true,"stations_km":[[0.0,0.0],[1.36,0.35]],"pairs":[{"te":-6.74,"tn":-4.09,"pe":-6.38,"pn":-3.85,"err_m":439},{"te":-6.46,"tn":-4.06,"pe":-6.02,"pn":-3.75,"err_m":560},{"te":-6.21,"tn":-4.04,"pe":-4.68,"pn":-3.08,"err_m":1870},{"te":-5.91,"tn":-4.01,"pe":-4.85,"pn":-3.28,"err_m":1333},{"te":-5.42,"tn":-3.97,"pe":-4.74,"pn":-3.5,"err_m":859},{"te":-4.3,"tn":-3.87,"pe":-4.51,"pn":-4.05,"err_m":279},{"te":-4.23,"tn":-3.86,"pe":-4.21,"pn":-3.84,"err_m":71},{"te":-4.12,"tn":-3.85,"pe":-4.2,"pn":-3.94,"err_m":126},{"te":-3.89,"tn":-3.83,"pe":-3.64,"pn":-3.61,"err_m":353},{"te":-3.83,"tn":-3.83,"pe":-3.68,"pn":-3.73,"err_m":187},{"te":-3.6,"tn":-3.81,"pe":-3.5,"pn":-3.72,"err_m":130},{"te":-2.77,"tn":-3.73,"pe":-2.83,"pn":-3.82,"err_m":112},{"te":-1.93,"tn":-3.67,"pe":-2.08,"pn":-3.92,"err_m":314},{"te":-0.76,"tn":-3.58,"pe":-0.84,"pn":-3.74,"err_m":204},{"te":2.27,"tn":-3.32,"pe":2.34,"pn":-3.41,"err_m":121},{"te":2.89,"tn":-3.25,"pe":2.88,"pn":-3.19,"err_m":75},{"te":2.99,"tn":-3.24,"pe":3.0,"pn":-3.23,"err_m":24},{"te":3.04,"tn":-3.24,"pe":3.05,"pn":-3.22,"err_m":19},{"te":3.26,"tn":-3.21,"pe":3.23,"pn":-3.2,"err_m":43},{"te":4.34,"tn":-3.1,"pe":4.29,"pn":-3.02,"err_m":111},{"te":4.82,"tn":-3.07,"pe":4.53,"pn":-2.84,"err_m":394},{"te":5.46,"tn":-3.01,"pe":5.03,"pn":-2.76,"err_m":531},{"te":5.56,"tn":-3.0,"pe":5.09,"pn":-2.72,"err_m":577},{"te":5.85,"tn":-2.98,"pe":5.29,"pn":-2.6,"err_m":697},{"te":6.03,"tn":-2.97,"pe":5.52,"pn":-2.65,"err_m":633},{"te":6.6,"tn":-2.93,"pe":6.06,"pn":-2.59,"err_m":663},{"te":7.07,"tn":-2.89,"pe":6.65,"pn":-2.65,"err_m":501},{"te":7.47,"tn":-2.85,"pe":7.03,"pn":-2.67,"err_m":496}],"track_median_m":334},"cam3":{"label":"3 cam \u00b7 Prediction (sim, 2.5 km)","is_simulated":true,"stations_km":[[1.44,0.0],[-0.72,1.25],[-0.72,-1.25]],"pairs":[{"te":-6.74,"tn":-4.09,"pe":-6.51,"pn":-3.88,"err_m":333},{"te":-6.46,"tn":-4.06,"pe":-6.17,"pn":-3.87,"err_m":361},{"te":-6.21,"tn":-4.04,"pe":-6.06,"pn":-3.97,"err_m":159},{"te":-5.91,"tn":-4.01,"pe":-5.99,"pn":-4.11,"err_m":133},{"te":-5.42,"tn":-3.97,"pe":-5.6,"pn":-4.14,"err_m":258},{"te":-4.3,"tn":-3.87,"pe":-4.41,"pn":-3.97,"err_m":165},{"te":-4.23,"tn":-3.86,"pe":-4.35,"pn":-3.98,"err_m":182},{"te":-4.12,"tn":-3.85,"pe":-4.26,"pn":-3.96,"err_m":192},{"te":-3.89,"tn":-3.83,"pe":-4.04,"pn":-3.95,"err_m":204},{"te":-3.83,"tn":-3.83,"pe":-3.93,"pn":-3.94,"err_m":153},{"te":-3.6,"tn":-3.81,"pe":-3.62,"pn":-3.82,"err_m":28},{"te":-2.77,"tn":-3.73,"pe":-2.78,"pn":-3.74,"err_m":20},{"te":-1.93,"tn":-3.67,"pe":-1.94,"pn":-3.69,"err_m":38},{"te":-0.76,"tn":-3.58,"pe":-0.77,"pn":-3.49,"err_m":106},{"te":2.27,"tn":-3.32,"pe":2.28,"pn":-3.32,"err_m":9},{"te":2.89,"tn":-3.25,"pe":2.91,"pn":-3.29,"err_m":44},{"te":2.99,"tn":-3.24,"pe":2.99,"pn":-3.24,"err_m":7},{"te":3.04,"tn":-3.24,"pe":3.03,"pn":-3.22,"err_m":24},{"te":3.26,"tn":-3.21,"pe":3.25,"pn":-3.21,"err_m":21},{"te":4.34,"tn":-3.1,"pe":4.42,"pn":-3.18,"err_m":113},{"te":4.82,"tn":-3.07,"pe":4.83,"pn":-3.07,"err_m":55},{"te":5.46,"tn":-3.01,"pe":5.38,"pn":-2.96,"err_m":99},{"te":5.56,"tn":-3.0,"pe":5.5,"pn":-2.97,"err_m":75},{"te":5.85,"tn":-2.98,"pe":5.85,"pn":-2.98,"err_m":11},{"te":6.03,"tn":-2.97,"pe":5.96,"pn":-2.95,"err_m":75},{"te":6.6,"tn":-2.93,"pe":6.49,"pn":-2.92,"err_m":115},{"te":7.07,"tn":-2.89,"pe":7.01,"pn":-2.86,"err_m":67},{"te":7.47,"tn":-2.85,"pe":7.66,"pn":-2.92,"err_m":210}],"track_median_m":103},"cam5":{"label":"5 cam \u00b7 Prediction (sim, 4.0 km)","is_simulated":true,"stations_km":[[2.0,0.0],[0.62,1.9],[-1.62,1.18],[-1.62,-1.18],[0.62,-1.9]],"pairs":[{"te":-6.74,"tn":-4.09,"pe":-6.6,"pn":-3.98,"err_m":194},{"te":-6.46,"tn":-4.06,"pe":-6.31,"pn":-3.93,"err_m":203},{"te":-6.21,"tn":-4.04,"pe":-6.15,"pn":-4.0,"err_m":77},{"te":-5.91,"tn":-4.01,"pe":-5.94,"pn":-4.03,"err_m":41},{"te":-5.42,"tn":-3.97,"pe":-5.48,"pn":-4.01,"err_m":73},{"te":-4.3,"tn":-3.87,"pe":-4.29,"pn":-3.86,"err_m":15},{"te":-4.23,"tn":-3.86,"pe":-4.26,"pn":-3.88,"err_m":41},{"te":-4.12,"tn":-3.85,"pe":-4.13,"pn":-3.84,"err_m":13},{"te":-3.89,"tn":-3.83,"pe":-3.88,"pn":-3.81,"err_m":26},{"te":-3.83,"tn":-3.83,"pe":-3.82,"pn":-3.81,"err_m":23},{"te":-3.6,"tn":-3.81,"pe":-3.6,"pn":-3.81,"err_m":14},{"te":-2.77,"tn":-3.73,"pe":-2.75,"pn":-3.68,"err_m":63},{"te":-1.93,"tn":-3.67,"pe":-1.91,"pn":-3.64,"err_m":35},{"te":-0.76,"tn":-3.58,"pe":-0.77,"pn":-3.59,"err_m":39},{"te":2.27,"tn":-3.32,"pe":2.26,"pn":-3.31,"err_m":17},{"te":2.89,"tn":-3.25,"pe":2.88,"pn":-3.23,"err_m":34},{"te":2.99,"tn":-3.24,"pe":3.0,"pn":-3.24,"err_m":15},{"te":3.04,"tn":-3.24,"pe":3.06,"pn":-3.25,"err_m":21},{"te":3.26,"tn":-3.21,"pe":3.28,"pn":-3.25,"err_m":45},{"te":4.34,"tn":-3.1,"pe":4.31,"pn":-3.07,"err_m":46},{"te":4.82,"tn":-3.07,"pe":4.77,"pn":-3.02,"err_m":69},{"te":5.46,"tn":-3.01,"pe":5.47,"pn":-3.0,"err_m":23},{"te":5.56,"tn":-3.0,"pe":5.51,"pn":-2.99,"err_m":56},{"te":5.85,"tn":-2.98,"pe":5.8,"pn":-2.95,"err_m":64},{"te":6.03,"tn":-2.97,"pe":5.95,"pn":-2.95,"err_m":88},{"te":6.6,"tn":-2.93,"pe":6.53,"pn":-2.9,"err_m":79},{"te":7.07,"tn":-2.89,"pe":7.02,"pn":-2.84,"err_m":77},{"te":7.47,"tn":-2.85,"pe":7.38,"pn":-2.8,"err_m":114}],"track_median_m":43}}}};
+
+    function initScatterPlots(sc) {
+      const NS = "http://www.w3.org/2000/svg";
+      const el = (tag, attrs, parent, text) => {
+        const n = document.createElementNS(NS, tag);
+        if (attrs) for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+        if (text !== undefined) n.textContent = text;
+        if (parent) parent.appendChild(n);
+        return n;
+      };
+
+      const scTabs = document.getElementById("scatter-tabs");
+      const scSvg = document.getElementById("scatter-svg");
+      const scWrap = document.getElementById("scatter-wrap");
+      const scTip = document.getElementById("scatter-tip");
+      const scLeg = document.getElementById("scatter-legend");
+      const scStat = document.getElementById("scatter-stat");
+
+      const modes = [
+        ["compare", "Compare"],
+        ["cam1_opt", "1C Opt"],
+        ["cam1_ml", "1C ML"],
+        ["cam2", "2C Sim"],
+        ["cam3", "3C Pred"],
+        ["cam5", "5C Pred"],
+      ];
+      let activeSc = "compare";
+
+      function showTip(wrap, tip, ev, lines) {
+        const rect = wrap.getBoundingClientRect();
+        let lx = ev.clientX - rect.left + 12;
+        let ly = ev.clientY - rect.top - 48;
+        if (lx > rect.width - 150) lx = ev.clientX - rect.left - 140;
+        if (ly < 8) ly = ev.clientY - rect.top + 14;
+        tip.style.left = lx + "px";
+        tip.style.top = ly + "px";
+        tip.innerHTML = lines.join("<br>");
+        tip.style.display = "block";
+      }
+
+      function drawScatter() {
+        scTabs.innerHTML = modes.map(([k, lbl]) =>
+          `<button class="ptab ${k === activeSc ? "active" : ""}" data-k="${k}">${lbl}</button>`
+        ).join("");
+        scTabs.querySelectorAll(".ptab").forEach(b => b.addEventListener("click", () => {
+          activeSc = b.dataset.k;
+          drawScatter();
+        }));
+
+        scSvg.innerHTML = "";
+        const L = 58, R = 516, T = 26, B = 368;
+        const W = R - L, H = B - T;
+        const XMAX = 25, YMAX = 25;
+        const sx = v => L + (Math.max(0, Math.min(XMAX, v)) / XMAX) * W;
+        const sy = v => B - (Math.max(0, Math.min(YMAX, v)) / YMAX) * H;
+
+        for (let g = 0; g <= 25; g += 5) {
+          el("line", { x1: L, x2: R, y1: sy(g), y2: sy(g), stroke: "rgba(255,255,255,0.06)" }, scSvg);
+          el("line", { y1: T, y2: B, x1: sx(g), x2: sx(g), stroke: "rgba(255,255,255,0.06)" }, scSvg);
+          el("text", { x: sx(g), y: B + 18, "text-anchor": "middle", fill: "#52525B", "font-family": "JetBrains Mono,monospace", "font-size": "10" }, scSvg, g);
+          el("text", { x: L - 10, y: sy(g) + 3.5, "text-anchor": "end", fill: "#52525B", "font-family": "JetBrains Mono,monospace", "font-size": "10" }, scSvg, g);
+        }
+        el("text", { x: (L + R) / 2, y: 406, "text-anchor": "middle", fill: "#A1A1AA", "font-family": "JetBrains Mono,monospace", "font-size": "10", "letter-spacing": "0.08em" }, scSvg, "REAL ADS-B DISTANCE (KM)");
+        el("text", { x: 16, y: (T + B) / 2, "text-anchor": "middle", fill: "#A1A1AA", "font-family": "JetBrains Mono,monospace", "font-size": "10", "letter-spacing": "0.08em", transform: `rotate(-90 16 ${(T + B) / 2})` }, scSvg, "PREDICTED DISTANCE (KM)");
+
+        const band = `${sx(0)},${sy(0)} ${sx(25)},${sy(22.5)} ${sx(22.72)},${sy(25)} ${sx(0)},${sy(0)}`;
+        el("polygon", { points: band, fill: "rgba(255,255,255,0.03)" }, scSvg);
+        el("line", { x1: L, x2: R, y1: B, y2: B, stroke: "rgba(255,255,255,0.2)" }, scSvg);
+        el("line", { x1: L, x2: L, y1: T, y2: B, stroke: "rgba(255,255,255,0.2)" }, scSvg);
+        el("line", { x1: sx(0), y1: sy(0), x2: sx(25), y2: sy(25), stroke: "rgba(255,255,255,0.38)", "stroke-dasharray": "4 5" }, scSvg);
+        el("text", { x: sx(19.6), y: sy(20.6), fill: "#52525B", "font-family": "JetBrains Mono,monospace", "font-size": "9", transform: `rotate(-37 ${sx(19.6)} ${sy(20.6)})` }, scSvg, "PERFECT y = x");
+
+        const ptsG = el("g", {}, scSvg);
+
+        function plotSeries(arr, opts) {
+          arr.forEach(([t, p, err]) => {
+            const c = el("circle", {
+              cx: sx(t).toFixed(1), cy: sy(p).toFixed(1), r: opts.r,
+              fill: opts.fill, stroke: opts.stroke, "stroke-width": opts.sw || 1.2,
+              "fill-opacity": opts.fo ?? 1, "stroke-opacity": opts.so ?? 1,
+              style: "cursor:crosshair"
+            }, ptsG);
+            c.addEventListener("mousemove", ev => showTip(scWrap, scTip, ev, [
+              `<b>${opts.tag}</b>`,
+              `TRUE: ${t.toFixed(2)} km`,
+              `PRED: ${p.toFixed(2)} km`,
+              `ERR:  ${err >= 1000 ? (err / 1000).toFixed(2) + " km" : err + " m"}`
+            ]));
+            c.addEventListener("mouseleave", () => { scTip.style.display = "none"; });
+          });
+        }
+
+        function plotDiamonds(arr) {
+          arr.forEach(d => {
+            const x = sx(d.true_km), y = sy(d.pred_km), s = 4.6;
+            const p = el("polygon", {
+              points: `${x},${y - s} ${x + s},${y} ${x},${y + s} ${x - s},${y}`,
+              fill: "#F4F4F5", stroke: "#0A0A0B", "stroke-width": 1.2, style: "cursor:crosshair"
+            }, ptsG);
+            p.addEventListener("mousemove", ev => showTip(scWrap, scTip, ev, [
+              `<b>REAL 2-CAM · ${d.icao}</b>`,
+              `TRUE: ${d.true_km.toFixed(2)} km`,
+              `PRED: ${d.pred_km.toFixed(2)} km`,
+              `3D ERR: ${d.err_m} m`
+            ]));
+            p.addEventListener("mouseleave", () => { scTip.style.display = "none"; });
+          });
+        }
+
+        if (activeSc === "compare") {
+          plotSeries(sc.series.cam1_ml.pts, { r: 3.1, fill: "none", stroke: "#A1A1AA", sw: 1.1, so: 0.62, tag: "1 CAM · LIGHTGBM V5 [REAL]" });
+          plotSeries(sc.series.cam5.pts, { r: 2.7, fill: "#F4F4F5", stroke: "none", fo: 0.88, tag: "5 CAM · PLKF [PRED. SIM]" });
+          plotDiamonds(sc.real_2cam.filter(d => d.err_m < 400));
+          scLeg.innerHTML = `<span><i class="leg-ring"></i> 1 cam [real]</span><span><i class="leg-dot"></i> 5 cam [pred. sim]</span><span><i class="leg-dia"></i> Real 2-cam</span>`;
+          scStat.innerHTML = `1C <b>${sc.series.cam1_ml.median_m.toLocaleString()} m</b> &rarr; 5C <b>${sc.series.cam5.median_m} m</b> <span class="pill-sim">Sim Pred</span>`;
+        } else {
+          const sObj = sc.series[activeSc];
+          const isSingle = activeSc.startsWith("cam1");
+          const isSim = Boolean(sObj.is_simulated || !isSingle);
+          plotSeries(sObj.pts, {
+            r: isSingle ? 3.3 : 2.9,
+            fill: isSingle ? "none" : "#F4F4F5",
+            stroke: isSingle ? "#F4F4F5" : "none",
+            sw: 1.2, so: 0.72, fo: 0.88,
+            tag: sObj.label.toUpperCase()
+          });
+          if (activeSc === "cam2") plotDiamonds(sc.real_2cam);
+          scLeg.innerHTML = isSingle
+            ? `<span><i class="leg-ring" style="border-color:#F4F4F5"></i> ${sObj.label} (n=${sObj.n_total})</span>`
+            : `<span><i class="leg-dot"></i> ${sObj.label} (n=${sObj.n_total})</span>` + (activeSc === "cam2" ? `<span><i class="leg-dia"></i> Real stereo (n=${sc.real_2cam.length})</span>` : "");
+          const pill = isSim ? `<span class="pill-sim">Simulated Prediction</span>` : `<span class="pill-sim">Real</span>`;
+          scStat.innerHTML = `MEDIAN <b>${sObj.median_m >= 1000 ? (sObj.median_m / 1000).toFixed(2) + " km" : sObj.median_m + " m"}</b> · MAPE <b>${sObj.mape_pct}%</b> ${pill}`;
+        }
+      }
+
+      const trTabs = document.getElementById("track-tabs");
+      const trSvg = document.getElementById("track-svg");
+      const trWrap = document.getElementById("track-wrap");
+      const trTip = document.getElementById("track-tip");
+      const trStat = document.getElementById("track-stat");
+      let activeTr = "cam2";
+
+      function drawTrack() {
+        trTabs.innerHTML = [["cam2", "2 Cam (Sim)"], ["cam3", "3 Cam (Pred)"], ["cam5", "5 Cam (Pred)"]].map(([k, lbl]) =>
+          `<button class="ptab ${k === activeTr ? "active" : ""}" data-k="${k}">${lbl}</button>`
+        ).join("");
+        trTabs.querySelectorAll(".ptab").forEach(b => b.addEventListener("click", () => {
+          activeTr = b.dataset.k;
+          drawTrack();
+        }));
+
+        trSvg.innerHTML = "";
+        const m = sc.topdown.modes[activeTr];
+        const L = 52, R = 516, T = 26, B = 374;
+        const W = R - L, H = B - T;
+        const minE = -8.5, maxE = 8.5, minN = -6.0, maxN = 4.2;
+        const scale = Math.min(W / (maxE - minE), H / (maxN - minN));
+        const ox = L + (W - (maxE - minE) * scale) / 2;
+        const oy = T + (H - (maxN - minN) * scale) / 2;
+        const tx = e => ox + (e - minE) * scale;
+        const ty = n => oy + (maxN - n) * scale;
+
+        for (let e = -8; e <= 8; e += 2) {
+          el("line", { x1: tx(e), x2: tx(e), y1: ty(minN), y2: ty(maxN), stroke: "rgba(255,255,255,0.05)" }, trSvg);
+          el("text", { x: tx(e), y: B + 16, "text-anchor": "middle", fill: "#52525B", "font-family": "JetBrains Mono,monospace", "font-size": "9.5" }, trSvg, e);
+        }
+        for (let n = -6; n <= 4; n += 2) {
+          el("line", { y1: ty(n), y2: ty(n), x1: tx(minE), x2: tx(maxE), stroke: "rgba(255,255,255,0.05)" }, trSvg);
+          el("text", { x: L - 10, y: ty(n) + 3.5, "text-anchor": "end", fill: "#52525B", "font-family": "JetBrains Mono,monospace", "font-size": "9.5" }, trSvg, n);
+        }
+        el("text", { x: (L + R) / 2, y: 406, "text-anchor": "middle", fill: "#A1A1AA", "font-family": "JetBrains Mono,monospace", "font-size": "10", "letter-spacing": "0.08em" }, trSvg, "LOCAL EAST (KM) · RELATIVE ENU");
+        el("text", { x: 16, y: (T + B) / 2, "text-anchor": "middle", fill: "#A1A1AA", "font-family": "JetBrains Mono,monospace", "font-size": "10", "letter-spacing": "0.08em", transform: `rotate(-90 16 ${(T + B) / 2})` }, trSvg, "LOCAL NORTH (KM)");
+
+        const pathPts = sc.topdown.true_path_km.map(([e, n]) => `${tx(e).toFixed(1)},${ty(n).toFixed(1)}`).join(" ");
+        el("polyline", { points: pathPts, fill: "none", stroke: "rgba(255,255,255,0.45)", "stroke-width": 1.3 }, trSvg);
+
+        m.pairs.forEach(p => {
+          el("line", { x1: tx(p.te), y1: ty(p.tn), x2: tx(p.pe), y2: ty(p.pn), stroke: "rgba(255,255,255,0.32)", "stroke-width": 1 }, trSvg);
+          el("circle", { cx: tx(p.te), cy: ty(p.tn), r: 1.8, fill: "#52525B" }, trSvg);
+          const dot = el("circle", { cx: tx(p.pe), cy: ty(p.pn), r: 3.1, fill: "#F4F4F5", style: "cursor:crosshair" }, trSvg);
+          dot.addEventListener("mousemove", ev => showTip(trWrap, trTip, ev, [
+            `<b>${m.label.toUpperCase()}</b>`,
+            `TRUE: (${p.te}, ${p.tn}) km`,
+            `PRED: (${p.pe}, ${p.pn}) km`,
+            `3D ERR: ${p.err_m} m`
+          ]));
+          dot.addEventListener("mouseleave", () => { trTip.style.display = "none"; });
+        });
+
+        m.stations_km.forEach(([se, sn], i) => {
+          el("rect", { x: tx(se) - 4.5, y: ty(sn) - 4.5, width: 9, height: 9, fill: "#0A0A0B", stroke: "#F4F4F5", "stroke-width": 1.2 }, trSvg);
+          el("text", { x: tx(se), y: ty(sn) - 8, "text-anchor": "middle", fill: "#A1A1AA", "font-family": "JetBrains Mono,monospace", "font-size": "9" }, trSvg, `ST${i + 1}`);
+        });
+
+        const sbX = tx(5.5), sbY = ty(3.5);
+        el("line", { x1: sbX, x2: sbX + 2 * scale, y1: sbY, y2: sbY, stroke: "#F4F4F5", "stroke-width": 1.5 }, trSvg);
+        el("text", { x: sbX + scale, y: sbY - 6, "text-anchor": "middle", fill: "#A1A1AA", "font-family": "JetBrains Mono,monospace", "font-size": "9" }, trSvg, "2 KM");
+
+        trStat.innerHTML = `SIMULATED PREDICTION · REAL ADS-B PATH · MED <b>${m.track_median_m} m</b>`;
+      }
+
+      drawScatter();
+      drawTrack();
+    }
+
+    initScatterPlots(FALLBACK_SCATTER);
+    fetch("./data/scatter_points.json", { cache: "no-store" })
+      .then(r => r.ok ? r.json() : null)
+      .then(j => { if (j && j.series) initScatterPlots(j); })
+      .catch(() => {});
+  </script>
+</body>
+</html>

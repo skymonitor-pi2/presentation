@@ -1,0 +1,136 @@
+{
+  "project": {
+    "name": "SKYMONITOR",
+    "code": "ESILV A4 PI2 · P52 · EQUIPE T3",
+    "subtitle": "Surveillance optique de l'espace aerien, verification IA temps reel, verite terrain ADS-B et triangulation 3D multi-cameras.",
+    "budget_target": "< 1 000 EUR / station",
+    "updated": "2026-12-30",
+    "v5_status": "Complete & Verified"
+  },
+  "headline_kpis": [
+    {
+      "value": "38.9 ms",
+      "label": "Latence ONNX CPU v5 Edge",
+      "detail": "5.25 MB .pt, 10.09 MB .onnx, 8.80 MB NCNN ARM"
+    },
+    {
+      "value": "-97.3%",
+      "label": "Faux positifs RPi-02 couvert",
+      "detail": "262 FP (v4_hnm) -> 52 (v5_small) -> 7 (v5_nano_edge) / 20 fr."
+    },
+    {
+      "value": "80.9%",
+      "label": "Precision CropVerifier v5",
+      "detail": "+15.8 pts vs v4 (65.1%), 0.92 ms ORT CPU, labels tar1090-db"
+    },
+    {
+      "value": "111 m",
+      "label": "Real 2-cam 3D proof",
+      "detail": "Flight 3965B3 · 98 m 5-cam simulated prediction",
+      "source": "real"
+    }
+  ],
+  "pipeline_stages": [
+    {
+      "id": "capture",
+      "step": "01",
+      "title": "Capture & Masque",
+      "short": "Fisheye + masque ciel",
+      "role": "Enregistre la voute celeste complete avec horodatage reel (.frames.jsonl), calibration optique et pose quotidienne soleil/avions (RMS <= 0.6 deg), en masquant strictement le sol.",
+      "models": "OV5647 / IMX219 fisheye, OpenCV fisheye, sky_mask date",
+      "output": "Images ciel pur, zero fuite sol/batiments."
+    },
+    {
+      "id": "roi",
+      "step": "02",
+      "title": "Motion-ROI",
+      "short": "Zones mobiles 640x640",
+      "role": "Compare deux frames consecutives avec seuil robuste MAD et masque solaire dynamique pour ignorer les nuages statiques et ne garder que les patchs actifs.",
+      "models": "MotionRoiExtractor (8.0 ms CPU)",
+      "output": "1 a 3 patchs 640x640 transmis a YOLO11."
+    },
+    {
+      "id": "yolo",
+      "step": "03",
+      "title": "Detection YOLO11",
+      "short": "v5_nano_edge / v4_hnm",
+      "role": "Detecte les avions de 6 a 20 px dans chaque ROI actif. v5_nano_edge privilegie la vitesse Edge/Pi (38.95 ms ONNX), v4_hnm privilegie le cadrage serre (Strict F1 16.1%).",
+      "models": "YOLO11n v5_edge (2.61M) / YOLO11s v4_hnm (9.43M)",
+      "output": "Boites candidates + scores de confiance."
+    },
+    {
+      "id": "verifier",
+      "step": "04",
+      "title": "CropVerifier 96x96",
+      "short": "MobileNetV3-Small 4 classes",
+      "role": "Evalue un crop contextuel 96x96 autour de chaque candidat pour rejeter les bords de nuages et estimer la categorie d'envergure (light, narrow_body, wide_body).",
+      "models": "CropVerifier v5 ONNX (0.92 ms, 80.9% val_acc)",
+      "output": "FP filtres avant le suivi et la triangulation."
+    },
+    {
+      "id": "track64",
+      "step": "05",
+      "title": "ByteTrack & 64B",
+      "short": "ID stable + paquet ENU",
+      "role": "Relie les detections entre frames, projette la ligne de visee en vecteur unitaire ENU et emet exactement 64 octets vers le serveur essaim (PLKF 6D).",
+      "models": "ByteTrackLite + struct <8sdfffffIBBH16s4s (64 B)",
+      "output": "48.4 ms/ROI total CPU (>20 Hz theorique sur 1 ROI)."
+    }
+  ],
+  "unified_benchmark": {
+    "dataset": "frozen_bench_v5/test_jetson (2026-11-14, 40+/20-)",
+    "rows": [
+      { "model": "yolo11n (COCO)", "conf": "0.25", "params": "2.62M", "pt_mb": "5.35", "cpu_ms": "74.0", "onnx_ms": "-", "strict_f1": "0.000", "p": "0.000", "r": "0.000", "f1": "0.000", "fp_neg": "0.00", "role": "Baseline sans fine-tuning" },
+      { "model": "v2 (Run 1)", "conf": "0.25", "params": "9.43M", "pt_mb": "18.29", "cpu_ms": "178.3", "onnx_ms": "-", "strict_f1": "0.000", "p": "0.000", "r": "0.000", "f1": "0.000", "fp_neg": "0.00", "role": "Premier essai pre-audit" },
+      { "model": "v2_final", "conf": "0.25", "params": "9.43M", "pt_mb": "18.29", "cpu_ms": "165.8", "onnx_ms": "-", "strict_f1": "0.038", "p": "0.125", "r": "0.023", "f1": "0.038", "fp_neg": "0.05", "role": "Preuve fine-tuning initial" },
+      { "model": "p2_v3 (stride-4)", "conf": "0.20", "params": "9.58M", "pt_mb": "18.76", "cpu_ms": "238.3", "onnx_ms": "-", "strict_f1": "0.000", "p": "0.000", "r": "0.000", "f1": "0.000", "fp_neg": "0.00", "role": "Tete P2 sous-entrainee" },
+      { "model": "v3", "conf": "0.30", "params": "9.43M", "pt_mb": "18.29", "cpu_ms": "171.3", "onnx_ms": "-", "strict_f1": "0.129", "p": "0.333", "r": "0.136", "f1": "0.194", "fp_neg": "0.05", "role": "Masque ciel + 4 999 tuiles" },
+      { "model": "v4_hnm", "conf": "0.20", "params": "9.43M", "pt_mb": "18.29", "cpu_ms": "118.6", "onnx_ms": "97.4", "strict_f1": "0.154", "p": "0.333", "r": "0.159", "f1": "0.215", "fp_neg": "0.00", "role": "HNM spatial (120 px)" },
+      { "model": "v4_hnm + VerV4", "conf": "0.20", "params": "9.43M+", "pt_mb": "24.11", "cpu_ms": "127.0", "onnx_ms": "98.5", "strict_f1": "0.161", "p": "0.389", "r": "0.159", "f1": "0.226", "fp_neg": "0.00", "role": "Meilleure localisation stricte" },
+      { "model": "v5_small", "conf": "0.15", "params": "9.43M", "pt_mb": "18.29", "cpu_ms": "119.5", "onnx_ms": "93.4", "strict_f1": "0.098", "p": "0.353", "r": "0.136", "f1": "0.197", "fp_neg": "0.00", "role": "Multi-capteurs 24j (-80% FP RPi)" },
+      { "model": "v5_small + VerV5", "conf": "0.08", "params": "9.43M+", "pt_mb": "24.11", "cpu_ms": "113.8", "onnx_ms": "94.3", "strict_f1": "0.091", "p": "0.364", "r": "0.182", "f1": "0.242", "fp_neg": "0.05", "role": "Rappel/precision equilibre s" },
+      { "model": "v5_nano_edge", "conf": "0.15", "params": "2.61M", "pt_mb": "5.25", "cpu_ms": "52.7", "onnx_ms": "39.0", "strict_f1": "0.066", "p": "0.471", "r": "0.182", "f1": "0.262", "fp_neg": "0.00", "role": "Meilleur Edge/Pi (-97% FP RPi)" }
+    ]
+  },
+  "rpi02_daylight_fp": {
+    "date": "2026-12-19",
+    "window_utc": "09h-15h",
+    "n_frames": 20,
+    "n_gt": 24,
+    "note": "Ciel entierement couvert : 0 detection avion reelle (0/24) mais baisse spectaculaire des fausses alarmes nuages.",
+    "models": [
+      { "name": "v4_hnm (c=0.20)", "fp": 262, "delta": "reference" },
+      { "name": "v5_small (c=0.15)", "fp": 52, "delta": "-80.2%" },
+      { "name": "v5_nano_edge (c=0.15)", "fp": 7, "delta": "-97.3%" }
+    ]
+  },
+  "palier2_v5": {
+    "source": "real",
+    "train": 288,
+    "test": 161,
+    "methods": [
+      { "name": "Optique + envergure", "mae_m": 7103.6, "median_m": 6146.9, "alt_mae_m": 4929.3, "mape_pct": 156.26, "r2": -0.956 },
+      { "name": "Cinematique angulaire", "mae_m": 4900.9, "median_m": 4922.6, "alt_mae_m": 3509.3, "mape_pct": 76.84, "r2": 0.067 },
+      { "name": "2-Stage Ridge v5", "mae_m": 2643.8, "median_m": 1877.8, "alt_mae_m": 1810.5, "mape_pct": 25.12, "r2": 0.596 },
+      { "name": "2-Stage LightGBM v5", "mae_m": 2422.5, "median_m": 1436.9, "alt_mae_m": 1715.1, "mape_pct": 23.24, "r2": 0.609 }
+    ]
+  },
+  "stereo_proof": {
+    "source": "real",
+    "flight": "3965B3",
+    "date": "16 Dec 2026, 14:00 UTC",
+    "baseline_m": "1 406.7 m",
+    "error_3d_m": "111.2 m",
+    "alt_error_m": "12.4 m",
+    "mape_pct": "1.65%",
+    "miss_dist_m": "28.2 m",
+    "parallax_deg": "12.69 deg"
+  },
+  "ghost_rejection_source": "simulated_prediction",
+  "ghost_rejection": [
+    { "label": "2 cam (brut)", "ghost_pct": 35.28, "recall_pct": 63.75 },
+    { "label": "3 cam (min 2)", "ghost_pct": 7.43, "recall_pct": 96.5 },
+    { "label": "3 cam (consensus >= 3)", "ghost_pct": 2.75, "recall_pct": 97.25 },
+    { "label": "3 cam + ADS-B prune", "ghost_pct": 1.25, "recall_pct": 98.75 }
+  ]
+}

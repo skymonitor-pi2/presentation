@@ -1,0 +1,38 @@
+[
+  {
+    "id": "det_clip_1",
+    "mp4": "assets/det_clip_1.mp4",
+    "gif": "assets/det_clip_1.gif",
+    "poster": "assets/det_clip_1.jpg",
+    "title": "TRACK 01",
+    "utc": "11:28:30 UTC",
+    "description": "High-altitude contrail",
+    "model_label": "YOLO11n v5_edge",
+    "det_frames": "11 / 26",
+    "avg_conf": "18%"
+  },
+  {
+    "id": "det_clip_2",
+    "mp4": "assets/det_clip_2.mp4",
+    "gif": "assets/det_clip_2.gif",
+    "poster": "assets/det_clip_2.jpg",
+    "title": "TRACK 02",
+    "utc": "12:31:48 UTC",
+    "description": "Cruising target + trail",
+    "model_label": "YOLO11s v4_hnm + VerV4",
+    "det_frames": "12 / 37",
+    "avg_conf": "27%"
+  },
+  {
+    "id": "det_clip_3",
+    "mp4": "assets/det_clip_3.mp4",
+    "gif": "assets/det_clip_3.gif",
+    "poster": "assets/det_clip_3.jpg",
+    "title": "TRACK 03",
+    "utc": "11:32:09 UTC",
+    "description": "Long contrail tracking",
+    "model_label": "YOLO11n v5_edge",
+    "det_frames": "10 / 40",
+    "avg_conf": "18%"
+  }
+]
