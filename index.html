@@ -364,6 +364,28 @@
     .proof-nums b { display: block; font: 600 22px/1 var(--display); font-variant-numeric: tabular-nums; }
     .proof-nums span { display: block; margin-top: 5px; font: 400 10px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
 
+    .stereo-table-card {
+      margin-top: 24px; background: var(--surface); border: 1px solid var(--line);
+      padding: 24px; display: grid; gap: 16px;
+    }
+    .stereo-table-wrap { overflow-x: auto; border: 1px solid var(--line); background: var(--bg); }
+    .stereo-table {
+      width: 100%; border-collapse: collapse;
+      font: 400 11.5px/1.4 var(--mono); font-variant-numeric: tabular-nums;
+    }
+    .stereo-table th {
+      text-align: left; padding: 10px 12px; font-size: 10px;
+      letter-spacing: .09em; text-transform: uppercase; color: var(--dim);
+      border-bottom: 1px solid var(--line); background: var(--surface); white-space: nowrap;
+    }
+    .stereo-table td {
+      padding: 11px 12px; border-bottom: 1px solid var(--line);
+      color: var(--silver); white-space: nowrap;
+    }
+    .stereo-table tr:last-child td { border-bottom: 0; }
+    .stereo-table td.st-model { color: var(--white); font-weight: 500; }
+    .stereo-table td b { color: var(--white); font-weight: 600; }
+
     /* 05 · NEXT HORIZONS */
     .next-grid {
       margin-top: 40px;
@@ -541,10 +563,27 @@
       </div>
 
       <div class="frame-wide">
-        <img src="assets/dashboard-preview.png" alt="SkyMonitor live Next.js Mission Control HUD">
+        <img src="assets/dashboard-preview.png" alt="SkyMonitor live Next.js 16.5 Mission Control HUD">
         <div class="frame-cap">
-          <span>Live Mission Control · Next.js 14 + FastAPI</span>
-          <span>3D Dome · Polar Radar · Fisheye Stream · Tactical Map</span>
+          <span>Live Mission Control · Next.js 16.5 + FastAPI (Alta Ares Obsidian UI)</span>
+          <span>3D Dome · Minimalist Radar · Fisheye Stream · Tactical Map</span>
+        </div>
+      </div>
+
+      <div class="stills-grid">
+        <div class="still-card">
+          <img src="assets/dashboard-swarm-preview.png" alt="SkyMonitor 3D Swarm Console showing live ENU triangulation and non-cooperative target tracking">
+          <div class="frame-cap">
+            <span>3D Swarm Console (/swarm) · Live ENU</span>
+            <span>2-Cam Real + 3-Cam Sim · Non-Coop Alert</span>
+          </div>
+        </div>
+        <div class="still-card">
+          <img src="assets/dashboard-settings-preview.png" alt="SkyMonitor System Settings and live Edge AI diagnostics view">
+          <div class="frame-cap">
+            <span>System Diagnostics (/settings) · Edge &amp; Hub</span>
+            <span>YOLO11n v5_edge ONNX + CropVerifier v5</span>
+          </div>
         </div>
       </div>
     </section>
@@ -817,6 +856,62 @@
         </div>
       </div>
 
+      <div class="stereo-table-card">
+        <div class="chart-head">
+          <h4>Real Hardware Stereo Benchmark · 3-Way Pure-Vision Comparison</h4>
+          <span>80 Synced Pairs · 110 Targets · Zero ADS-B</span>
+        </div>
+        <div class="stereo-table-wrap">
+          <table class="stereo-table">
+            <thead>
+              <tr>
+                <th>Model Pair</th>
+                <th>Conf / Ver</th>
+                <th>Jetson Hits (ang res)</th>
+                <th>RPi-02 Hits (ang res)</th>
+                <th>Triangulated</th>
+                <th>Matched ADS-B</th>
+                <th>Ghosts (rate)</th>
+                <th>Mean Miss</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="st-model">v4_hnm + CropVerifier v4</td>
+                <td>0.18 / 0.45</td>
+                <td>3 (0.725 deg)</td>
+                <td>6 (2.108 deg)</td>
+                <td>47</td>
+                <td><b>8</b></td>
+                <td>39 (82.98%)</td>
+                <td>176.4 m</td>
+              </tr>
+              <tr>
+                <td class="st-model">v5_nano_edge + CropVerifier v5</td>
+                <td>0.12 / 0.40</td>
+                <td>2 (<b>0.576 deg</b>)</td>
+                <td>1 (<b>0.811 deg</b>)</td>
+                <td>0</td>
+                <td>0</td>
+                <td><b>0 (0.0%)</b></td>
+                <td>-</td>
+              </tr>
+              <tr>
+                <td class="st-model">v5_small + CropVerifier v5</td>
+                <td>0.08 / 0.35</td>
+                <td>3 (0.625 deg)</td>
+                <td>1 (1.383 deg)</td>
+                <td>2</td>
+                <td>1</td>
+                <td>1 (50.0%)</td>
+                <td><b>108.1 m</b></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="chart-note">Real hardware takeaway: cross-sensor HNM in v5 cuts real stereo ghosts (39 -&gt; 1 -&gt; 0), tightens angular residual (2.108 -&gt; 0.811-1.383 deg), and lowers ray miss (176.4 -&gt; 108.1 m). Single-frame 5-min static snapshots without inter-frame motion explain low RPi-02 recall; continuous video with ByteTrackLite or 3-frame stacking on 3 cameras is the next recall lever.</div>
+      </div>
+
       <div class="acc-group">
         <details class="acc">
           <summary>
@@ -986,12 +1081,12 @@
           </ul>
         </div>
         <div class="next-col">
-          <span class="tag">02 / Next</span>
+          <span class="tag">02 / Live</span>
           <h3>Weather &amp; Clouds</h3>
           <ul>
-            <li>Optical cloud cover (RBR / NRBR, oktas)</li>
-            <li>2-station stereo cloud base + METAR / Open-Meteo</li>
-            <li>Schmidt-Appleman contrails &amp; live 3D cloud deck</li>
+            <li>Optical RBR/NRBR + METAR + Open-Meteo 3D cloud deck (LIVE)</li>
+            <li>Schmidt-Appleman band + ConvNeXt ONNX contrail verifier (LIVE)</li>
+            <li>Next: 2-station stereo cloud base field calibration</li>
           </ul>
         </div>
         <div class="next-col">
@@ -1097,8 +1192,8 @@
       {
         num: "04",
         title: "Command",
-        copy: "Tracks stream live into the Next.js 14 dashboard showing a 3D dome, polar radar, dual cameras, and tactical map. Next milestone adds live clouds, METAR ceilings, and contrail physics.",
-        specs: [["FastAPI", "Central Hub"], ["Next.js 14", "C2 Dashboard"], ["Three.js", "3D Dome"]],
+        copy: "Tracks stream live into the Next.js 16.5 dashboard showing a 3D dome, polar radar, dual cameras, and tactical map. Next milestone adds live clouds, METAR ceilings, and contrail physics.",
+        specs: [["FastAPI", "Central Hub"], ["Next.js 16.5", "C2 Dashboard"], ["Three.js", "3D Dome"]],
         svg: `
           <svg class="step-svg" viewBox="0 0 560 220" aria-hidden="true">
             <rect x="70" y="34" width="420" height="152" fill="#0A0A0B" stroke="rgba(255,255,255,0.2)"/>
@@ -1126,7 +1221,9 @@
       { id: "p2", label: "v3-P2", tag: "22 Dec 2026 · Experiment", name: "YOLO11s-P2", copy: "Stride-4 head broke COCO weight transfer (297/593 layers) and underfitted.", nums: [["0.0%", "Micro F1"], ["238.3 ms", "CPU ms"], ["297", "Layers"], ["18.8 MB", "Weights"]] },
       { id: "v4", label: "v4", tag: "22 Dec 2026 · Box Precision", name: "YOLO11s v4_hnm + VerV4", copy: "Spatial Hard-Negative Mining plus MobileNetV3 crop classifier. Tightest boxes on Jetson.", nums: [["16.1%", "Strict F1"], ["22.6%", "Micro F1"], ["127.0 ms", "CPU ms"], ["262", "RPi-02 FP"]] },
       { id: "v5s", label: "v5s", tag: "30 Dec 2026 · Multi-Sensor", name: "YOLO11s v5 + VerV5", copy: "24-day Jetson + RPi-02 + cross-sensor HNM + tar1090-db ICAO labels.", nums: [["24.2%", "ADS-B F1"], ["36.4%", "Precision"], ["94.3 ms", "ONNX ms"], ["52", "RPi FP (-80%)"]] },
-      { id: "v5n", label: "v5 Edge", tag: "30 Dec 2026 · Best Edge / Pi", name: "YOLO11n v5_edge (NCNN)", copy: "Pretrained on dut-anti-uav, 5.25 MB, NCNN ARM exported (8.80 MB). Leads speed, F1, and cloud rejection.", nums: [["26.2%", "ADS-B F1"], ["47.1%", "Precision"], ["39.0 ms", "ONNX ms"], ["7", "RPi FP (-97%)"]] }
+      { id: "v5n", label: "v5 Edge", tag: "30 Dec 2026 · Best Edge / Pi", name: "YOLO11n v5_edge (NCNN)", copy: "Pretrained on dut-anti-uav, 5.25 MB, NCNN ARM exported (8.80 MB). Leads speed, F1, and cloud rejection.", nums: [["26.2%", "ADS-B F1"], ["47.1%", "Precision"], ["39.0 ms", "ONNX ms"], ["7", "RPi FP (-97%)"]] },
+      { id: "v6t", label: "v6 Temp", tag: "02 Jan 2027 · 3-Frame Stream", name: "YOLO11n v6_temporal (3-ch)", copy: "Stacks [gray(t-2), gray(t), gray(t+2)] on the 5.25 MB Nano backbone. Nearly doubles ADS-B recall on frozen 2026-11-14 flights (+25.5 pts >= 35k ft) at 34.9 ms CPU.", nums: [["45.5%", "ADS-B F1"], ["47.6%", "ADS-B Recall"], ["52.8%", ">= 35k ft R"], ["34.9 ms", "ONNX CPU"]] },
+      { id: "ct1", label: "Contrails v1", tag: "02 Jan 2027 · ConvNeXt ONNX", name: "ContrailVerifier + U-Net v1", copy: "2nd-stage ConvNeXt-Tiny contrail crop verifier gating ONNX U-Net segmentation on frozen 4-day test split (163 samples), paired with live Schmidt-Appleman physics.", nums: [["95.6%", "Precision"], ["90.3%", "Verifier F1"], ["91.4%", "Accuracy"], ["42.1 ms", "Verifier CPU"]] }
     ];
 
     const FALLBACK_CLIPS = [
